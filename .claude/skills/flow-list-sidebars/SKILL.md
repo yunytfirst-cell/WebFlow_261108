@@ -20,7 +20,7 @@ description: Flow 앱의 "성공의 열쇠(끝장 리스트, GoalListSidebar)"�
    기존 경고(main.dart의 `curly_braces_in_flow_control_structures`)만 남아야 한다(8개. goal_title_display.dart의 `viewportHeight` 경고는 2026-11-24에 없어짐).
 4. **저장**: 규칙·규격이 바뀌었으면 이 문서를 갱신하고, `reference/` 사본을 lib의 현재 파일로 다시 복사한다.
    ```
-   cp lib/services/list_file_service.dart lib/services/run_counter_service.dart lib/widgets/run_counter_panel.dart lib/services/item_text_style.dart .claude/skills/flow-list-sidebars/reference/
+   cp lib/services/list_file_service.dart lib/services/run_counter_service.dart lib/widgets/run_counter_panel.dart lib/services/item_text_style.dart lib/services/list_period.dart .claude/skills/flow-list-sidebars/reference/
    ```
    Stop 훅(`.claude/hooks/list-sidebar-guard.sh`)이 테스트 실패, 사본 불일치, 문서 미갱신을 자동으로 잡는다.
 
@@ -38,6 +38,8 @@ description: Flow 앱의 "성공의 열쇠(끝장 리스트, GoalListSidebar)"�
 | 제목 줄 | `[PJT]: 제목` | `[AWARE]: 제목` |
 | 항목 블록 | `[GOAL:n]` … `[END_GOAL]` | `[AWARE_ITEM:n]` … `[END_AWARE_ITEM]` |
 | 실행 카운터 줄 | `[RUN] 2026-11-12: 3` | `[AWARE_RUN] 2026-11-12: 3` |
+| 기간 줄 (제목 줄 다음, 둘 다 같은 접두어) | `[PERIOD] 2026-11-29 ~ 2026-12-31` | 같음 |
+| main.dart 기간 | `_sidebarPeriod` | `_awarenessPeriod` |
 | main.dart 카운터 | `_sidebarRunRecords` | `_awarenessRunRecords` |
 | main.dart 열린 파일 | `_sidebarFilePath` | `_awarenessFilePath` |
 | main.dart 불러온 폴더 | `_goalLoadDirectory` | `_awarenessLoadDirectory` |
@@ -129,7 +131,10 @@ final Function(String?) onLoadDirectoryChanged;
   - **스크롤바는 드래그 영역의 반대편 가장자리** (2026-11-28 사용자 지시 "알아차림 스크롤바를 좌측으로" → v1.7.6에서 목록에 오른쪽 여백 15px만 줬다가 다시 "스크롤바도 같은 왼쪽 끝으로 이동" 지적 → v1.7.8에서 바꿈): 끝장 = 스크롤바 오른쪽 / 드래그 왼쪽, 알아차림 = 스크롤바 **왼쪽** / 드래그 오른쪽. 구현: `ScrollConfiguration(behavior: copyWith(scrollbars: false))` → `Directionality(dockRight ? ltr : rtl)` → `Scrollbar(controller: _listScroll)` → `Directionality(ltr)` → `ListView.builder(controller: _listScroll)`. 세로 스크롤바는 위쪽 글 방향이 rtl이면 왼쪽에 붙는다. 목록은 다시 ltr로 감싸서 항목 배치는 그대로다. `_listScroll`은 dispose에서 해제. 여백으로 스크롤바만 비켜 두는 방법은 쓰지 않는다(사용자가 원한 건 "좌측 끝"). 점검 테스트: `test/auto_layout_test.dart` 두 리스트 사이드바(Scrollbar 2개, 위 글 방향으로 왼/오른쪽 판정, 드래그 `resizeLeftRight` 영역과 겹치지 않음, 왼쪽·오른쪽 하나씩).
   - 교훈: "현재 위치에서 좌측으로 이동"은 **반대쪽 끝으로 옮기라**는 뜻이었다. 위치 이동 지시가 애매하면 "어디에서 어디로"를 답변 첫 줄에 적고 진행한다.
 - 바탕 `Colors.black.withAlpha(spec.panelAlpha)` (끝장 220, 알아차림 200 — 예전 코드 값 그대로), 안쪽 경계선 `Colors.white12` 1.5.
-- 위에서부터: 제목 줄 → 제목 입력칸(orangeAccent, 굵게) → 버튼 `Wrap`(간격 8, 가운데) → `SizedBox(6)` → `Divider(white24, indent 20)` → 항목 `ListView`.
+- 위에서부터: 제목 줄 → **기간 박스** → 제목 입력칸(orangeAccent, 굵게) → 버튼 `Wrap`(간격 8, 가운데) → `SizedBox(6)` → `Divider(white24, indent 20)` → 항목 `ListView`.
+- **기간 박스** (2026-11-29 사용자 지시 "첨부 그림의 '실행 : 90% 계획: 10%' + 시작날짜·남은일수·끝나는 날짜 박스를 제목 줄과 제목 입력칸(예: 1.쇼츠비즈니스) 사이에, 두 리스트에", 사용자 선택: 문구 고정, 시작·끝 달력 선택·남은일수 자동, 파일 저장): `lib/widgets/list_period_box.dart` `ListPeriodBox(period, accent, onChanged, scale: _uiScale, today:)` StatelessWidget, 자리 `Padding(fromLTRB(15, 10, 15, 0))`. 모양: 테두리 accent 1.5·모서리 14 → 윗칸(accent alpha 0.35→0.6 가로 그라데이션, 아래 accent 1.5 선, 세로 패딩 4) `headerText` = `실행 : 90%    계획 : 10%`(흰색 15 w600, FittedBox) → 아랫칸(패딩 8) Row 3칸(Expanded, 간격 8): 라벨 `시작날짜`·`남은일수`·`끝나는 날짜`(흰색 12 굵게) + 4 + 값 칸(높이 26, white 0.1 채움, 모서리 4, 흰색 12 고정폭 숫자). 크기는 모두 `× scale`. 시작·끝 값 칸은 `InkWell`: 누르면 `showDatePicker`(2000~2100, 처음 값 = 현재 값 → 끝 날짜는 시작 날짜 → 오늘), **길게 누르면 지움**, 툴팁 `pickTooltip`. 날짜 글 `2026.11.29`, 없으면 `-`. 남은일수 = 끝 − 오늘(날짜만): `D-12` / `D-Day` / `D+3` / 끝 없으면 `-`.
+  - 값: `lib/services/list_period.dart` `ListPeriod{start, end}`(가변 객체). main이 리스트마다 하나씩 갖고(`_sidebarPeriod`, `_awarenessPeriod`) 사이드바 `period:`로 넘겨 **닫았다 열어도 유지**(runRecords와 같은 방식, null이면 사이드바가 따로 만듦 — 테스트용). 새로만들기 `clear()`, 불러오기 `setFrom(data.period ?? 빈 값)`, 저장 `serialize(period:)`. `applyFoldState`도 디스크의 기간 줄을 그대로 다시 쓴다. 파일 줄 `[PERIOD] 시작 ~ 끝`(한쪽 없으면 빈칸, 둘 다 없으면 줄 없음), 줄 없는 예전 파일은 빈 기간. 방법 검토: A. main 보관 가변 객체 + 파일 줄 / B. 다시 열 때 파일에서 읽기(저장 전 값 사라짐) → A.
+  - 주의: 1.7.x 이하 앱으로 새 파일을 열면 `[PERIOD]` 줄이 항목 글로 보인다(예전 앱은 이 줄을 모름).
 - **제목 줄** (2026-11-24 사용자 지시 "실행누적 박스를 슬라이드 제목 앞으로, 오토레이아웃"): 끝장 `[Expanded(Center(FittedBox(scaleDown, Row[RunCounterPanel, SizedBox(10), 제목]))), 닫기(X)]`, 알아차림 `[닫기(X), Expanded(같은 묶음)]`. 실행 박스와 제목을 **한 FittedBox로 묶어** 좁으면 함께 줄어든다. 예전 반대편 균형용 `SizedBox(40)`은 없앴다. 제목 글자 크기 `(짧은 변 * 0.03).clamp(11, 18)`.
 - 버튼 순서와 색: 새로만들기(`Icons.note_add`, purpleAccent) · 저장(`Icons.save`, blueAccent) · 불러오기(`Icons.file_open`, greenAccent) · 폴더관리(`Icons.folder`, orangeAccent). `ElevatedButton.icon`, 배경 `color.withValues(alpha: 0.3)`, 아이콘 14, 글자 12 흰색, 모서리 8.
 - **서식 툴박스** (2026-11-25 사용자 지시 "컬러·글자크기·중앙줄·언더바·기울기 툴박스를 첨부 이미지 2개 참조, 위치는 우측", 두 리스트 동일): 동작 버튼 줄을 `Row[ Expanded(버튼 Wrap), SizedBox(8), SizedBox(width: (160*_uiScale).clamp(0, (currentWidth-20)*0.3), FittedBox(scaleDown, centerRight, TextFormatToolbox)) ]`로 만든다. 폭을 30% 이하로 묶는 이유: flex 3:2로 나누면 기본 폭에서 버튼 4개가 두 줄로 밀린다.
@@ -178,6 +183,7 @@ final Function(String?) onLoadDirectoryChanged;
 - **리팩터링(동작은 그대로, 코드만 정리)일 때 픽셀 동일 검사** (2026-11-25): `integration_test/identity_snapshot_test.dart`가 실제 윈도우 앱으로 두 사이드바(기본·툴박스 펼침·순번 편집)와 상단바(보내기 전·후) 8장을 PNG로 찍는다(커서 깜빡임은 `EditableText.debugDeterministicCursor = true`로 고정 — 안 하면 커서 2px 선 때문에 가끔 다름). ① 바꾸기 전 코드로 `flutter test integration_test/identity_snapshot_test.dart -d windows --dart-define=OUT=build/identity_before` (이미 바꿨으면 `git stash push -q -- lib`로 잠시 되돌려 찍고 `git stash pop`) ② 바꾼 뒤 `OUT=build/identity_after` ③ `python tools/compare_snapshots.py build/identity_before build/identity_after` → `모두 같음`이어야 한다(다르면 `diff_<이름>.png`).
 
 - `test/list_file_service_test.dart`: 종류별 왕복, 접힘 `[FOLDED]` 왕복·`applyFoldState`(디스크 제목/항목/카운터 유지)·예전 파일은 펼침, 폴더·카운터 줄 분리, 다른 리스트 카운터 무시, 예전 번호 형식 읽기, `pickerInitialDirectory` 정규화, `saveTargetPath`(같은 제목 덮어쓰기·다른 제목 새 파일·번호 붙이기·번호 붙은 파일 인정·특수문자·실제 파일 유지).
+- 기간 박스 (2026-11-29): `list_file_service_test` `<kind> 기간 줄 저장·읽기·접기 저장 뒤에도 유지`·`남은 일수 글`, `goal_list_sidebar_test` `두 리스트: 기간 박스는 제목 줄 아래, 제목 입력칸 위`(360/768 폭 예외 없음)·`기간 박스: 남은 일수는 끝나는 날짜 - 오늘, 길게 누르면 지운다`.
 - `test/run_counter_service_test.dart`: 줄 생성/읽기, 일반 줄 무시, 접두어가 다른 줄 무시, `todayKey`.
 - `test/list_file_service_test.dart` (2026-11-25): 두 리스트 `[SPAN]` 구간 왕복, 서식 없는 항목은 줄 없음, `applyFoldState` 후 구간 유지, 예전 `[STYLE]` 줄은 항목 전체 구간으로 읽힘.
 - `test/fold_persist_test.dart`(2026-11-25 메모: 실제 파일 IO를 기다리는 테스트라 전체 테스트 중 PC가 바쁘면 가끔 `[true, false, true]` 대신 `[false]`로 실패한다. 이 파일만 다시 돌려 3번 통과하면 시간 문제다. 코드 탓으로 고치기 전에 먼저 따로 돌려 본다): 저장 없이 접기/펼치기 → 다른 파일 → 다시 열기 상태 유지(두 리스트, 실제 파일).

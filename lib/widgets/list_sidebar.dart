@@ -4,6 +4,8 @@ import 'package:flutter/services.dart'; // 순번 입력칸 숫자만 허용
 import 'package:file_picker/file_picker.dart';
 import '../services/list_file_service.dart';
 import 'run_counter_panel.dart';
+import 'list_period_box.dart';
+import '../services/list_period.dart';
 import 'styled_text_controller.dart';
 import 'text_format_toolbox.dart';
 
@@ -113,6 +115,7 @@ class ListSidebar<T extends ListSidebarItem> extends StatefulWidget {
     this.onSelectItem,
     this.selectedItem = '',
     this.onDeleteItem,
+    this.period,
   });
 
   final ListSidebarSpec spec;
@@ -130,6 +133,9 @@ class ListSidebar<T extends ListSidebarItem> extends StatefulWidget {
   final Map<String, int> runRecords; // 실행 카운터 기록 (사이드바를 닫아도 유지되도록 main에서 보관)
   final VoidCallback onRunRecordsChanged;
   final VoidCallback? onBringToFront; // 패널 조작 시 다른 패널보다 위로 올림
+
+  /// 기간 박스 값 (사이드바를 닫아도 유지되도록 main에서 보관). null이면 이 사이드바가 따로 갖는다.
+  final ListPeriod? period;
 
   /// 이 리스트에서 마지막으로 불러온 폴더 (다른 리스트와 공유하지 않음)
   final String? loadDirectory;
@@ -170,6 +176,7 @@ class _ListSidebarState<T extends ListSidebarItem>
     extends State<ListSidebar<T>> {
   late TextEditingController _titleController;
   late List<T> _items;
+  late final ListPeriod _period = widget.period ?? ListPeriod();
 
   ListSidebarSpec get _spec => widget.spec;
 
@@ -216,6 +223,7 @@ class _ListSidebarState<T extends ListSidebarItem>
       _styleTarget = null;
       _currentFilePath = null;
       _savedDate = null;
+      _period.clear();
       widget.runRecords.clear();
     });
     widget.onRunRecordsChanged();
@@ -381,6 +389,7 @@ class _ListSidebarState<T extends ListSidebarItem>
         collapsed: _items.map((item) => item.collapsed).toList(),
         spans: _items.map((item) => item.controller.spans).toList(),
         runRecords: widget.runRecords,
+        period: _period,
       );
 
       await file.writeAsString(content, flush: true);
@@ -486,6 +495,7 @@ class _ListSidebarState<T extends ListSidebarItem>
         widget.runRecords
           ..clear()
           ..addAll(data.runRecords);
+        _period.setFrom(data.period ?? ListPeriod());
         if (data.title != null) _titleController.text = data.title!;
         for (var i = 0; i < data.items.length; i++) {
           final itemText = data.items[i];
@@ -688,6 +698,16 @@ class _ListSidebarState<T extends ListSidebarItem>
                           children: dockRight
                               ? [titleGroup, closeButton]
                               : [closeButton, titleGroup],
+                        ),
+                      ),
+                      // 2026-11-29 사용자 지시: 제목 줄과 제목 입력칸 사이에 기간 박스
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(15, 10, 15, 0),
+                        child: ListPeriodBox(
+                          period: _period,
+                          accent: _spec.accent,
+                          scale: _uiScale,
+                          onChanged: () => setState(() {}),
                         ),
                       ),
                       Padding(

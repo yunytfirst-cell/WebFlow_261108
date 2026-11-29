@@ -2,6 +2,8 @@ import 'dart:io';
 
 import 'package:flow/widgets/awareness_list_sidebar.dart';
 import 'package:flow/widgets/goal_list_sidebar.dart';
+import 'package:flow/services/list_period.dart';
+import 'package:flow/widgets/list_period_box.dart';
 import 'package:flow/widgets/list_sidebar.dart';
 import 'package:flow/widgets/run_counter_panel.dart';
 import 'package:flutter/material.dart';
@@ -390,6 +392,76 @@ void main() {
       await tester.pumpWidget(goalSidebar([GoalItem()]));
       expect(tester.takeException(), isNull, reason: 'Width: $width');
     }
+  });
+
+  // 2026-11-29 사용자 지시: 제목 줄과 제목 입력칸 사이에 기간 박스 (두 리스트)
+  testWidgets('두 리스트: 기간 박스는 제목 줄 아래, 제목 입력칸 위', (tester) async {
+    setWide(tester);
+    for (final (sidebar, hint) in [
+      (goalSidebar([GoalItem()]), '오늘의 스케줄'),
+      (awarenessSidebar([AwarenessItem()]), '오늘의 알아차림'),
+    ]) {
+      await tester.pumpWidget(sidebar);
+      final box = find.byType(ListPeriodBox);
+      expect(box, findsOneWidget);
+      expect(find.text(ListPeriodBox.headerText), findsOneWidget);
+      for (final label in [
+        ListPeriodBox.startLabel,
+        ListPeriodBox.daysLeftLabel,
+        ListPeriodBox.endLabel,
+      ]) {
+        expect(find.text(label), findsOneWidget);
+      }
+      // 날짜를 안 정했으면 세 칸 모두 '-'
+      expect(find.text('-'), findsNWidgets(3));
+      expect(
+        tester.getTopLeft(box).dy,
+        greaterThanOrEqualTo(
+          tester.getBottomLeft(find.byType(RunCounterPanel)).dy,
+        ),
+      );
+      final titleField = find.widgetWithText(TextField, hint);
+      expect(
+        tester.getBottomLeft(box).dy,
+        lessThanOrEqualTo(tester.getTopLeft(titleField).dy),
+      );
+    }
+    for (final width in [360.0, 768.0]) {
+      tester.view.physicalSize = Size(width, 800);
+      await tester.pumpWidget(awarenessSidebar([AwarenessItem()]));
+      await tester.pumpWidget(goalSidebar([GoalItem()]));
+      expect(tester.takeException(), isNull, reason: 'Width: $width');
+    }
+  });
+
+  testWidgets('기간 박스: 남은 일수는 끝나는 날짜 - 오늘, 길게 누르면 지운다', (tester) async {
+    final period = ListPeriod(
+      start: DateTime(2026, 11, 29),
+      end: DateTime(2026, 12, 11),
+    );
+    var changed = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: StatefulBuilder(
+            builder: (context, setState) => ListPeriodBox(
+              period: period,
+              accent: Colors.blueAccent,
+              today: DateTime(2026, 11, 29, 18),
+              onChanged: () => setState(() => changed++),
+            ),
+          ),
+        ),
+      ),
+    );
+    expect(find.text('2026.11.29'), findsOneWidget);
+    expect(find.text('D-12'), findsOneWidget);
+    expect(find.text('2026.12.11'), findsOneWidget);
+    await tester.longPress(find.text('2026.12.11'));
+    await tester.pump();
+    expect(period.end, isNull);
+    expect(changed, 1);
+    expect(find.text('-'), findsNWidgets(2));
   });
 
   // 2026-11-24: 사이드바 폭이 좁으면 항목 글자·아이콘도 함께 작아진다 (두 리스트, 불러온 항목 포함)

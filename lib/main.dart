@@ -28,6 +28,7 @@ import 'package:video_player/video_player.dart';
 import 'models/design_theme.dart';
 import 'app_version.dart';
 import 'services/window_fit.dart';
+import 'services/list_period.dart';
 import 'package:screen_retriever/screen_retriever.dart';
 
 void main() async {
@@ -127,6 +128,9 @@ class _MainAreaState extends State<MainArea> with WindowListener {
   List<GoalItem> _sidebarGoals = [GoalItem()];
   final Map<String, int> _sidebarRunRecords = {}; // 끝장 리스트 실행 카운터 기록
   final Map<String, int> _awarenessRunRecords = {}; // 알아차림 리스트 실행 카운터 기록 (끝장 리스트와 별개)
+  // 기간 박스(시작·끝 날짜): 사이드바를 닫아도 유지, 두 리스트 따로
+  final ListPeriod _sidebarPeriod = ListPeriod();
+  final ListPeriod _awarenessPeriod = ListPeriod();
   String _awarenessTitle = "";
   String? _awarenessFilePath;
   // 불러오기 폴더는 리스트별로 따로 기억한다 (서로 공유하지 않음)
@@ -675,6 +679,7 @@ class _MainAreaState extends State<MainArea> with WindowListener {
           }
         },
         runRecords: _sidebarRunRecords,
+        period: _sidebarPeriod,
         onRunRecordsChanged: () => setState(() {}),
         initialTitle: _sidebarTitle,
         initialGoals: _sidebarGoals,
@@ -705,6 +710,7 @@ class _MainAreaState extends State<MainArea> with WindowListener {
           }
         },
         runRecords: _awarenessRunRecords,
+        period: _awarenessPeriod,
         onRunRecordsChanged: () => setState(() {}),
         initialTitle: _awarenessTitle,
         initialItems: _awarenessItems,

@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flow/services/item_text_style.dart';
 import 'package:flow/services/list_file_service.dart';
+import 'package:flow/services/list_period.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -307,5 +308,62 @@ void main() {
     expect(parsed.spans.first, [
       const StyleSpan(0, 3, ItemTextStyle(italic: true)),
     ]);
+  });
+  // 2026-11-29: 기간 박스의 시작·끝 날짜는 [PERIOD] 줄로 저장, 없으면 줄을 안 쓰고 예전 파일도 읽힌다
+  for (final kind in ListFileKind.values) {
+    test('${kind.name} 기간 줄 저장·읽기·접기 저장 뒤에도 유지', () {
+      for (final (start, end) in [
+        (DateTime(2026, 11, 29), DateTime(2026, 12, 31)),
+        (DateTime(2026, 11, 29), null),
+        (null, DateTime(2026, 12, 31)),
+      ]) {
+        final text = ListFileService.serialize(
+          kind: kind,
+          title: '일정',
+          items: ['항목'],
+          runRecords: {'2026-11-29': 1},
+          period: ListPeriod(start: start, end: end),
+        );
+        expect(text, contains(ListPeriod.linePrefix));
+        for (final content in [
+          text,
+          ListFileService.applyFoldState(
+            text,
+            kind: kind,
+            screenItems: [(text: '항목', collapsed: true)],
+          ),
+        ]) {
+          final data = ListFileService.parse(content, kind: kind);
+          expect(data.period?.start, start);
+          expect(data.period?.end, end);
+          expect(data.items, ['항목']);
+          expect(data.runRecords, {'2026-11-29': 1});
+        }
+      }
+      final none = ListFileService.serialize(
+        kind: kind,
+        title: '일정',
+        items: ['항목'],
+        runRecords: const {},
+        period: ListPeriod(),
+      );
+      expect(none, isNot(contains(ListPeriod.linePrefix)));
+      expect(ListFileService.parse(none, kind: kind).period, isNull);
+    });
+  }
+
+  test('남은 일수 글: D-n / D-Day / D+n / 끝 날짜 없으면 -', () {
+    final today = DateTime(2026, 11, 29, 23, 59);
+    expect(
+      ListPeriod(end: DateTime(2026, 12, 11)).daysLeftLabel(today),
+      'D-12',
+    );
+    expect(
+      ListPeriod(end: DateTime(2026, 11, 29)).daysLeftLabel(today),
+      'D-Day',
+    );
+    expect(ListPeriod(end: DateTime(2026, 11, 26)).daysLeftLabel(today), 'D+3');
+    expect(ListPeriod().daysLeftLabel(today), '-');
+    expect(ListPeriod.dateLabel(DateTime(2026, 1, 5)), '2026.01.05');
   });
 }

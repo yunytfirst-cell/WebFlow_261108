@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'list_sidebar.dart';
+import '../services/list_period.dart';
 
 /*
 성공의 열쇠(끝장 리스트) 사이드바. 본체는 공용 [ListSidebar]이고,
@@ -25,6 +26,9 @@ class GoalListSidebar extends StatelessWidget {
   final Function(String?) onFilePathChanged;
   final Map<String, int> runRecords; // 실행 카운터 기록 (사이드바를 닫아도 유지되도록 main에서 보관)
   final VoidCallback onRunRecordsChanged;
+
+  /// 기간 박스 값 (main에서 보관)
+  final ListPeriod? period;
   final VoidCallback? onBringToFront; // 패널 조작 시 다른 패널보다 위로 올림
 
   /// 이 리스트에서 마지막으로 불러온 폴더 (다른 리스트와 공유하지 않음)
@@ -36,6 +40,7 @@ class GoalListSidebar extends StatelessWidget {
     required this.onLoadDirectoryChanged,
     required this.runRecords,
     required this.onRunRecordsChanged,
+    this.period,
     this.onBringToFront,
     super.key,
     required this.onSelectGoal,
@@ -59,6 +64,7 @@ class GoalListSidebar extends StatelessWidget {
       onLoadDirectoryChanged: onLoadDirectoryChanged,
       runRecords: runRecords,
       onRunRecordsChanged: onRunRecordsChanged,
+      period: period,
       onBringToFront: onBringToFront,
       onClose: onClose,
       initialTitle: initialTitle,

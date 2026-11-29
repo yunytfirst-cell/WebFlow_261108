@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:path_provider/path_provider.dart';
 
 import 'item_text_style.dart';
+import 'list_period.dart';
 import 'run_counter_service.dart';
 
 /// 끝장(성공의 열쇠) 리스트와 알아차림 리스트는 구조만 같고,
@@ -41,6 +42,7 @@ class ListFileData {
     required this.runRecords,
     this.collapsed = const [],
     this.spans = const [],
+    this.period,
   });
 
   final String? title;
@@ -52,6 +54,9 @@ class ListFileData {
 
   /// 항목별 글자 서식 구간 (items와 같은 길이). 서식 있는 구간마다 파일 블록에 [SPAN] 줄이 있다.
   final List<List<StyleSpan>> spans;
+
+  /// 기간 ([ListPeriod.linePrefix] 줄). 없으면 null.
+  final ListPeriod? period;
 }
 
 class ListFileService {
@@ -142,9 +147,11 @@ class ListFileService {
     required Map<String, int> runRecords,
     List<bool> collapsed = const [],
     List<List<StyleSpan>> spans = const [],
+    ListPeriod? period,
   }) {
     final content = StringBuffer()
       ..writeln('${kind.titleMarker}: $title')
+      ..write(period?.toLine() ?? '')
       ..write(
         RunCounterService.toLines(runRecords, linePrefix: kind.runLinePrefix),
       );
@@ -191,6 +198,7 @@ class ListFileService {
 
     final runRecords = <String, int>{};
     String? title;
+    ListPeriod? period;
     String? markedItem;
     final legacyItem = StringBuffer();
 
@@ -239,6 +247,8 @@ class ListFileService {
         );
         if (run != null) {
           runRecords[run.key] = run.value;
+        } else if (ListPeriod.parseLine(line) case final p?) {
+          period = p;
         } else if (RunCounterService.isRunLine(line)) {
           // 다른 리스트의 실행 카운터 줄은 이 리스트 카운터에 섞지 않는다.
         } else if (line.startsWith('[PJT]: ') || line.startsWith('[AWARE]: ')) {
@@ -265,6 +275,7 @@ class ListFileService {
       runRecords: runRecords,
       collapsed: collapsed,
       spans: spans,
+      period: period,
     );
   }
 
@@ -305,6 +316,7 @@ class ListFileService {
       runRecords: data.runRecords,
       collapsed: collapsed,
       spans: data.spans,
+      period: data.period,
     );
   }
 }
