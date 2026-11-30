@@ -352,6 +352,40 @@ void main() {
     });
   }
 
+  // 2026-11-30: 목표수량은 [TARGET] 줄. 날짜가 없어도 남고, 0이면 줄이 없다
+  for (final kind in ListFileKind.values) {
+    test('${kind.name} 목표수량 저장·읽기·접기 저장 뒤에도 유지', () {
+      for (final end in [null, DateTime(2026, 12, 31)]) {
+        final text = ListFileService.serialize(
+          kind: kind,
+          title: '일정',
+          items: ['항목'],
+          runRecords: {'2026-11-29': 1},
+          period: ListPeriod(end: end, target: 30),
+        );
+        final folded = ListFileService.applyFoldState(
+          text,
+          kind: kind,
+          screenItems: [(text: '항목', collapsed: true)],
+        );
+        for (final content in [text, folded]) {
+          final data = ListFileService.parse(content, kind: kind);
+          expect(data.period?.target, 30);
+          expect(data.period?.end, end);
+          expect(data.items, ['항목']);
+          expect(data.runRecords, {'2026-11-29': 1});
+        }
+      }
+      expect(ListPeriod().toLine(), '');
+      final p = ListPeriod()..changeTarget(-1);
+      expect(p.target, 0);
+      p.changeTarget(ListPeriod.maxTarget + 1);
+      expect(p.target, ListPeriod.maxTarget);
+      p.clear();
+      expect(p.target, 0);
+    });
+  }
+
   test('남은 일수 글: D-n / D-Day / D+n / 끝 날짜 없으면 -', () {
     final today = DateTime(2026, 11, 29, 23, 59);
     expect(

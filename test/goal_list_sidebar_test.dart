@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flow/widgets/awareness_list_sidebar.dart';
 import 'package:flow/widgets/goal_list_sidebar.dart';
 import 'package:flow/services/list_period.dart';
+import 'package:flow/widgets/counter_box.dart';
 import 'package:flow/widgets/list_period_box.dart';
 import 'package:flow/widgets/list_sidebar.dart';
 import 'package:flow/widgets/run_counter_panel.dart';
@@ -69,8 +70,14 @@ void main() {
         final upIcon = find.byWidgetPredicate(
           (w) => w is Icon && w.icon == Icons.keyboard_arrow_up && w.size == 20,
         );
-        await tester.tap(upIcon);
+        // 실행 누적, 목표수량 순서
+        await tester.tap(upIcon.first);
+        await tester.tap(upIcon.last);
         await tester.pump();
+        expect(
+          tester.widget<CounterBox>(find.byType(CounterBox).last).value,
+          works ? 1 : 0,
+        );
         final reason = 'goal=$goal file=$hasFile title=$title text=$text';
         expect(
           records.values.fold<int>(0, (a, b) => a + b),
@@ -78,8 +85,8 @@ void main() {
           reason: reason,
         );
         expect(
-          find.byTooltip(RunCounterPanel.disabledTooltip),
-          works ? findsNothing : findsNWidgets(2),
+          find.byTooltip(CounterBox.disabledTooltip),
+          works ? findsNothing : findsNWidgets(4),
           reason: reason,
         );
         // 다른 사이드바로 바꿀 때 상태가 섞이지 않도록 비운다
@@ -121,7 +128,7 @@ void main() {
     // 2026-11-24: "오늘 실행 N" 대신 "실행" 글자만 보인다
     expect(find.text('실행'), findsOneWidget);
     expect(find.text('오늘 실행'), findsNothing);
-    expect(find.text('0'), findsNothing);
+    expect(find.text('0'), findsOneWidget); // 목표수량 0만
     expect(tester.takeException(), isNull);
 
     await tester.tap(find.byTooltip('오늘 실행 횟수 늘리기'));
@@ -357,8 +364,8 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  // 2026-11-30: 제목 글자는 없고 실행 박스는 기간 박스 윗칸 왼쪽, 화살표는 누적 오른쪽에 세로 (두 리스트)
-  testWidgets('두 리스트: 실행 박스는 기간 박스 윗칸 왼쪽, 화살표는 누적 오른쪽 세로', (tester) async {
+  // 2026-11-30: 제목 글자는 없고 기간 박스 윗칸은 문구 → 실행 박스 → 목표수량, 화살표는 누적 오른쪽에 세로 (두 리스트)
+  testWidgets('두 리스트: 기간 박스 윗칸은 문구 → 실행 → 목표수량, 화살표는 누적 오른쪽 세로', (tester) async {
     setWide(tester);
     for (final (sidebar, title) in [
       (goalSidebar([GoalItem()]), '📋성공의열쇠 시스템'),
@@ -366,7 +373,10 @@ void main() {
     ]) {
       await tester.pumpWidget(sidebar);
       // 파일이 없어 화살표가 멈춘 상태(툴팁 = 멈춘 이유). 위치만 본다.
-      final arrows = find.byTooltip(RunCounterPanel.disabledTooltip);
+      final arrows = find.descendant(
+        of: find.byType(RunCounterPanel),
+        matching: find.byTooltip(CounterBox.disabledTooltip),
+      );
       final up = tester.getCenter(arrows.first);
       final down = tester.getCenter(arrows.last);
       expect(
@@ -377,9 +387,20 @@ void main() {
       expect((down.dx - up.dx).abs(), lessThan(1));
       final panel = find.byType(RunCounterPanel);
       expect(
-        tester.getTopRight(panel).dx,
-        lessThan(tester.getTopLeft(find.text(ListPeriodBox.headerText)).dx),
+        tester.getTopRight(find.text(ListPeriodBox.headerText)).dx,
+        lessThan(tester.getTopLeft(panel).dx),
       );
+      // 목표수량 박스는 실행 박스 뒤, 같은 높이
+      final target = find.byType(CounterBox).last;
+      expect(
+        find.descendant(of: target, matching: find.text('목표수량')),
+        findsOneWidget,
+      );
+      expect(
+        tester.getTopLeft(target).dx,
+        greaterThan(tester.getTopRight(panel).dx),
+      );
+      expect(tester.getSize(target).height, tester.getSize(panel).height);
       expect(find.text(title), findsNothing);
       expect(
         find.descendant(of: find.byType(ListPeriodBox), matching: panel),

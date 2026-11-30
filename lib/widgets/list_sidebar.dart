@@ -4,6 +4,7 @@ import 'package:flutter/services.dart'; // 순번 입력칸 숫자만 허용
 import 'package:file_picker/file_picker.dart';
 import '../services/list_file_service.dart';
 import 'run_counter_panel.dart';
+import 'counter_box.dart';
 import 'list_period_box.dart';
 import '../services/list_period.dart';
 import 'styled_text_controller.dart';
@@ -674,13 +675,25 @@ class _ListSidebarState<T extends ListSidebarItem>
                           accent: _spec.accent,
                           scale: _uiScale,
                           onChanged: () => setState(() {}),
-                          // 2026-11-30 사용자 지시: 실행·누적 박스는 윗칸 왼쪽
-                          headerLeading: RunCounterPanel(
-                            savedDate: _savedDate,
-                            enabled: _runCounterEnabled,
-                            runRecords: widget.runRecords,
-                            onRecordsChanged: widget.onRunRecordsChanged,
-                          ),
+                          // 2026-11-30 사용자 지시: 문구 → 실행·누적 → 목표수량
+                          headerTrailing: [
+                            RunCounterPanel(
+                              savedDate: _savedDate,
+                              enabled: _runCounterEnabled,
+                              runRecords: widget.runRecords,
+                              onRecordsChanged: widget.onRunRecordsChanged,
+                            ),
+                            CounterBox(
+                              label: '목표수량',
+                              value: _period.target,
+                              savedDate: _savedDate,
+                              enabled: _runCounterEnabled,
+                              upTooltip: '목표수량 늘리기',
+                              downTooltip: '목표수량 줄이기',
+                              onChange: (delta) =>
+                                  setState(() => _period.changeTarget(delta)),
+                            ),
+                          ],
                         ),
                       ),
                       Padding(

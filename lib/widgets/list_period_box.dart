@@ -7,7 +7,7 @@ import '../services/list_period.dart';
 ///
 /// ```
 /// ┌──────────────────────────────┐
-/// │ [실행·누적] 실행:90% 계획:10% │  ← 리스트 색 그라데이션, 고정 문구
+/// │ 실행:90% 계획:10% [실행] [목표수량] │  ← 리스트 색 그라데이션, 고정 문구
 /// ├──────────────────────────────┤
 /// │ 시작날짜 │ 남은일수 │ 끝나는 날짜 │
 /// │ [날짜]   │ [D-12]   │ [날짜]     │  ← 시작·끝은 누르면 달력, 길게 누르면 지움
@@ -21,7 +21,7 @@ class ListPeriodBox extends StatelessWidget {
     required this.onChanged,
     this.scale = 1.0,
     this.today,
-    this.headerLeading,
+    this.headerTrailing = const [],
   });
 
   final ListPeriod period;
@@ -36,8 +36,8 @@ class ListPeriodBox extends StatelessWidget {
   /// 남은 일수 기준일 (테스트용). null이면 오늘.
   final DateTime? today;
 
-  /// 윗칸 왼쪽에 넣는 위젯 (실행·누적 박스). null이면 문구만 가운데.
-  final Widget? headerLeading;
+  /// 윗칸 문구 뒤에 차례로 넣는 위젯 (실행·누적 박스, 목표수량 박스).
+  final List<Widget> headerTrailing;
 
   static const headerText = '실행 : 90%    계획 : 10%';
   static const startLabel = '시작날짜';
@@ -47,6 +47,7 @@ class ListPeriodBox extends StatelessWidget {
 
   static const double radius = 14;
   static const double borderWidth = 1.5;
+  static const double headerGap = 12;
   static const double headerFontSize = 15;
   static const double labelFontSize = 12;
   static const double valueFontSize = 12;
@@ -144,16 +145,12 @@ class ListPeriodBox extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final now = today ?? DateTime.now();
-    final leading = headerLeading;
-    final header = FittedBox(
-      fit: BoxFit.scaleDown,
-      child: Text(
-        headerText,
-        style: TextStyle(
-          color: Colors.white,
-          fontSize: _sz(headerFontSize),
-          fontWeight: FontWeight.w600,
-        ),
+    final header = Text(
+      headerText,
+      style: TextStyle(
+        color: Colors.white,
+        fontSize: _sz(headerFontSize),
+        fontWeight: FontWeight.w600,
       ),
     );
     final inner = Radius.circular(radius - borderWidth);
@@ -183,22 +180,20 @@ class ListPeriodBox extends StatelessWidget {
                 ],
               ),
             ),
-            child: leading == null
-                ? header
-                // 반씩 나눠 서로 겹치지 않고, 좁으면 각자 줄어든다
-                : Row(
-                    children: [
-                      Expanded(
-                        child: FittedBox(
-                          fit: BoxFit.scaleDown,
-                          alignment: Alignment.centerLeft,
-                          child: leading,
-                        ),
-                      ),
-                      SizedBox(width: _sz(columnGap)),
-                      Expanded(child: header),
-                    ],
-                  ),
+            // 한 묶음으로 줄여 좁아도 서로 겹치지 않는다
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  header,
+                  for (final item in headerTrailing) ...[
+                    const SizedBox(width: headerGap),
+                    item,
+                  ],
+                ],
+              ),
+            ),
           ),
           Padding(
             padding: EdgeInsets.all(_sz(padding)),

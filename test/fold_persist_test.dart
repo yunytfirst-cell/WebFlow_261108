@@ -108,7 +108,7 @@ void main() {
   ) async {
     await open(tester, pathA);
     expect(collapsedOnScreen(), [false, false, true]);
-    expect(find.text('11.20'), findsOneWidget);
+    expect(find.text('11.20'), findsNWidgets(2));
 
     // 1번 접기, 3번 펼치기 (저장 버튼은 누르지 않는다)
     await tapTooltip(tester, '접기', 0); // 펼쳐진 긴 항목 중 첫째 = 1번
@@ -134,12 +134,12 @@ void main() {
     expect(File(pathA).readAsStringSync(), isNot(contains('(고침)')));
     // 접기·펼치기는 저장이 아니라 날짜(파일 수정 시각)가 그대로다
     expect(File(pathA).lastModifiedSync(), savedA);
-    expect(find.text('11.20'), findsOneWidget);
+    expect(find.text('11.20'), findsNWidgets(2));
 
     // 저장을 누르면 날짜가 오늘로 바뀐다
     await tester.tap(find.text('저장'));
     await settleIo(tester);
-    expect(find.text(RunCounterService.shortDate(DateTime.now())), findsOneWidget);
+    expect(find.text(RunCounterService.shortDate(DateTime.now())), findsNWidgets(2));
     expect(tester.takeException(), isNull);
   }
 
