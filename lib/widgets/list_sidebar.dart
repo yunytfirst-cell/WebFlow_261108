@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:math' show max, min;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart'; // 순번 입력칸 숫자만 허용
 import 'package:file_picker/file_picker.dart';
@@ -173,6 +174,14 @@ class ListSidebar<T extends ListSidebarItem> extends StatefulWidget {
 
 class _ListSidebarState<T extends ListSidebarItem>
     extends State<ListSidebar<T>> {
+  /// 제목 줄에서 목표 박스·서식 툴박스가 차지할 수 있는 최대 폭 (나머지는 제목)
+  static const _targetMaxRatio = 0.48;
+  static const _toolboxMaxRatio = 0.25;
+  static const _toolboxMaxWidth = 160.0;
+
+  /// 이 폭부터 동작 버튼을 정확히 가운데 둔다
+  static const _balanceMinWidth = 480.0;
+
   late TextEditingController _titleController;
   late List<T> _items;
   late final ListPeriod _period = widget.period ?? ListPeriod();
@@ -644,6 +653,12 @@ class _ListSidebarState<T extends ListSidebarItem>
 
     final dockRight = _spec.dockRight;
     const edgeSide = BorderSide(color: Colors.white12, width: 1.5);
+    // 제목 줄의 안쪽 폭 (좌우 여백 15씩 뺀 값)
+    final rowWidth = max(0.0, currentWidth - 30);
+    // 버튼이 화면 가운데 오도록 X 반대쪽을 비운다. 좁으면 버튼 자리를 먼저 준다.
+    final closeBalance = currentWidth >= _balanceMinWidth
+        ? kMinInteractiveDimension
+        : 0.0;
     final closeButton = IconButton(
       icon: const Icon(Icons.close, color: Colors.white70),
       onPressed: widget.onClose,
@@ -677,84 +692,13 @@ class _ListSidebarState<T extends ListSidebarItem>
                       const SizedBox(height: 20),
                       Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 10),
-                        // 닫기(X)는 화면 바깥쪽 끝에 둔다 (2026-11-30 사용자 지시: 제목 글자 없음)
-                        child: Align(
-                          alignment: dockRight
-                              ? Alignment.centerRight
-                              : Alignment.centerLeft,
-                          child: closeButton,
-                        ),
-                      ),
-                      // 2026-11-29 사용자 지시: 닫기 줄과 제목 입력칸 사이에 기간 박스
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(15, 10, 15, 0),
-                        child: ListPeriodBox(
-                          period: _period,
-                          accent: _spec.accent,
-                          scale: _uiScale,
-                          onChanged: () => setState(() {}),
-                          // 2026-11-30 사용자 지시: 문구 → 실행·누적 → 목표
-                          headerTrailing: [
-                            RunCounterPanel(
-                              savedDate: _period.runDate,
-                              enabled: _runCounterEnabled,
-                              runRecords: widget.runRecords,
-                              onRecordsChanged: widget.onRunRecordsChanged,
-                            ),
-                            CounterBox(
-                              label: '목표',
-                              labelTrailing: TargetNameField(
-                                controller: _targetNameController,
-                                onChanged: (text) => _period.targetName = text,
-                              ),
-                              valueLabel: '누적 ',
-                              value: _period.target,
-                              savedDate: _period.targetDate,
-                              enabled: _runCounterEnabled,
-                              upTooltip: '목표 누적 늘리기',
-                              downTooltip: '목표 누적 줄이기',
-                              onChange: (delta) =>
-                                  setState(() => _period.changeTarget(delta)),
-                            ),
-                          ],
-                        ),
-                      ),
-                      Padding(
-                        padding: const EdgeInsets.all(15.0),
-                        child: TextField(
-                          controller: _titleController,
-                          maxLines: null,
-                          keyboardType: TextInputType.multiline,
-                          style: TextStyle(
-                            color: _spec.accent,
-                            fontWeight: FontWeight.bold,
-                            fontSize: _sz(responsiveFontSize.clamp(12.0, 16.0)),
-                          ),
-                          decoration: InputDecoration(
-                            hintText: _spec.titleHint,
-                            hintStyle: TextStyle(
-                              color: Colors.white54,
-                              fontSize: _sz(
-                                responsiveFontSize.clamp(11.0, 14.0),
-                              ),
-                            ),
-                            border: InputBorder.none,
-                            enabledBorder: InputBorder.none,
-                            focusedBorder: InputBorder.none,
-                            filled: true,
-                            fillColor: Colors.white.withAlpha(10),
-                            contentPadding: const EdgeInsets.symmetric(
-                              horizontal: 10,
-                              vertical: 12,
-                            ),
-                          ),
-                        ),
-                      ),
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 10),
-                        // 2026-11-25 사용자 지시: 동작 버튼 오른쪽에 글자 서식 툴박스
+                        // 2026-11-30 사용자 지시: 동작 버튼은 닫기(X) 줄 가운데, X는 화면 바깥쪽 끝
                         child: Row(
                           children: [
+                            if (dockRight)
+                              SizedBox(width: closeBalance)
+                            else
+                              closeButton,
                             Expanded(
                               child: Wrap(
                                 spacing: 8,
@@ -788,12 +732,103 @@ class _ListSidebarState<T extends ListSidebarItem>
                                 ],
                               ),
                             ),
+                            if (dockRight)
+                              closeButton
+                            else
+                              SizedBox(width: closeBalance),
+                          ],
+                        ),
+                      ),
+                      // 2026-11-29 사용자 지시: 닫기 줄과 제목 입력칸 사이에 기간 박스
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(15, 10, 15, 0),
+                        child: ListPeriodBox(
+                          period: _period,
+                          accent: _spec.accent,
+                          scale: _uiScale,
+                          onChanged: () => setState(() {}),
+                          // 2026-11-30 사용자 지시: 문구 → 실행·누적
+                          headerTrailing: [
+                            RunCounterPanel(
+                              savedDate: _period.runDate,
+                              enabled: _runCounterEnabled,
+                              runRecords: widget.runRecords,
+                              onRecordsChanged: widget.onRunRecordsChanged,
+                            ),
+                          ],
+                        ),
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(15, 10, 15, 0),
+                        // 2026-11-30 사용자 지시: 제목 → 목표 박스 → 글자 서식 툴박스 한 줄
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: TextField(
+                                controller: _titleController,
+                                maxLines: null,
+                                keyboardType: TextInputType.multiline,
+                                style: TextStyle(
+                                  color: _spec.accent,
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: _sz(
+                                    responsiveFontSize.clamp(12.0, 16.0),
+                                  ),
+                                ),
+                                decoration: InputDecoration(
+                                  hintText: _spec.titleHint,
+                                  hintStyle: TextStyle(
+                                    color: Colors.white54,
+                                    fontSize: _sz(
+                                      responsiveFontSize.clamp(11.0, 14.0),
+                                    ),
+                                  ),
+                                  border: InputBorder.none,
+                                  enabledBorder: InputBorder.none,
+                                  focusedBorder: InputBorder.none,
+                                  filled: true,
+                                  fillColor: Colors.white.withAlpha(10),
+                                  contentPadding: const EdgeInsets.symmetric(
+                                    horizontal: 10,
+                                    vertical: 12,
+                                  ),
+                                ),
+                              ),
+                            ),
                             const SizedBox(width: 8),
-                            SizedBox(
-                              // 툴박스 폭은 사이드바의 30% 이하 (동작 버튼 4개가 한 줄에 남도록)
-                              width: (160 * _uiScale).clamp(
-                                0.0,
-                                (currentWidth - 20) * 0.3,
+                            ConstrainedBox(
+                              constraints: BoxConstraints(
+                                maxWidth: rowWidth * _targetMaxRatio,
+                              ),
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: CounterBox(
+                                  label: '목표',
+                                  labelTrailing: TargetNameField(
+                                    controller: _targetNameController,
+                                    onChanged: (text) =>
+                                        _period.targetName = text,
+                                  ),
+                                  valueLabel: '누적 ',
+                                  value: _period.target,
+                                  savedDate: _period.targetDate,
+                                  enabled: _runCounterEnabled,
+                                  upTooltip: '목표 누적 늘리기',
+                                  downTooltip: '목표 누적 줄이기',
+                                  onChange: (delta) => setState(
+                                    () => _period.changeTarget(delta),
+                                  ),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            ConstrainedBox(
+                              // 목록을 열어도 제목 자리가 남게 폭을 묶는다
+                              constraints: BoxConstraints(
+                                maxWidth: min(
+                                  _toolboxMaxWidth * _uiScale,
+                                  rowWidth * _toolboxMaxRatio,
+                                ),
                               ),
                               child: FittedBox(
                                 fit: BoxFit.scaleDown,

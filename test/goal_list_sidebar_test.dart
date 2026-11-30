@@ -6,6 +6,7 @@ import 'package:flow/services/list_period.dart';
 import 'package:flow/widgets/counter_box.dart';
 import 'package:flow/widgets/list_period_box.dart';
 import 'package:flow/widgets/target_name_field.dart';
+import 'package:flow/widgets/text_format_toolbox.dart';
 import 'package:flow/widgets/list_sidebar.dart';
 import 'package:flow/widgets/run_counter_panel.dart';
 import 'package:flutter/material.dart';
@@ -367,12 +368,14 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  // 2026-11-30: 제목 글자는 없고 기간 박스 윗칸은 문구 → 실행 박스 → 목표수량, 화살표는 누적 오른쪽에 세로 (두 리스트)
-  testWidgets('두 리스트: 기간 박스 윗칸은 문구 → 실행 → 목표 [입력], 화살표는 누적 오른쪽 세로', (tester) async {
+  // 2026-11-30: 제목 글자는 없고 X 줄 = 동작 버튼, 기간 박스 윗칸 = 문구 → 실행 박스, 아래 줄 = 제목 → 목표 → 서식, 화살표는 누적 오른쪽에 세로 (두 리스트)
+  testWidgets('두 리스트: X 줄에 동작 버튼, 윗칸은 문구 → 실행, 아래 줄은 제목 → 목표 → 서식', (
+    tester,
+  ) async {
     setWide(tester);
-    for (final (sidebar, title) in [
-      (goalSidebar([GoalItem()]), '📋성공의열쇠 시스템'),
-      (awarenessSidebar([AwarenessItem()]), '👁️ 알아차림 리스트'),
+    for (final (sidebar, title, hint) in [
+      (goalSidebar([GoalItem()]), '📋성공의열쇠 시스템', '오늘의 스케줄'),
+      (awarenessSidebar([AwarenessItem()]), '👁️ 알아차림 리스트', '오늘의 알아차림'),
     ]) {
       await tester.pumpWidget(sidebar);
       // 파일이 없어 화살표가 멈춘 상태(툴팁 = 멈춘 이유). 위치만 본다.
@@ -393,7 +396,7 @@ void main() {
         tester.getTopRight(find.text(ListPeriodBox.headerText)).dx,
         lessThan(tester.getTopLeft(panel).dx),
       );
-      // 목표수량 박스는 실행 박스 뒤, 같은 높이
+      // 목표 박스는 기간 박스 아래 줄
       final target = find.byType(CounterBox).last;
       expect(
         find.descendant(of: target, matching: find.text('목표')),
@@ -409,11 +412,27 @@ void main() {
         tester.getTopRight(nameField).dx,
         lessThan(tester.getTopLeft(find.textContaining('누적').last).dx),
       );
-      expect(
-        tester.getTopLeft(target).dx,
-        greaterThan(tester.getTopRight(panel).dx),
+      final box = tester.getRect(find.byType(ListPeriodBox));
+      final targetRect = tester.getRect(target);
+      final titleRect = tester.getRect(
+        find
+            .ancestor(of: find.text(hint), matching: find.byType(TextField))
+            .first,
       );
-      expect(tester.getSize(target).height, tester.getSize(panel).height);
+      final toolbox = tester.getRect(find.byType(TextFormatToolbox));
+      expect(titleRect.top, greaterThan(box.bottom));
+      expect(titleRect.right, lessThan(targetRect.left));
+      expect(targetRect.right, lessThan(toolbox.left));
+      expect((targetRect.center.dy - titleRect.center.dy).abs(), lessThan(1));
+      expect((toolbox.center.dy - titleRect.center.dy).abs(), lessThan(1));
+      // 동작 버튼은 X와 같은 줄, 기간 박스 가운데 위
+      final close = tester.getRect(find.byIcon(Icons.close).first);
+      for (final label in ['새로만들기', '저장', '불러오기', '폴더관리']) {
+        final button = tester.getRect(find.text(label));
+        expect((button.center.dy - close.center.dy).abs(), lessThan(2));
+        expect(button.bottom, lessThan(box.top));
+        expect(button.overlaps(close), isFalse);
+      }
       expect(find.text(title), findsNothing);
       expect(
         find.descendant(of: find.byType(ListPeriodBox), matching: panel),
@@ -427,10 +446,6 @@ void main() {
       expect(
         tester.getBottomLeft(find.byIcon(Icons.close).first).dy,
         lessThan(tester.getTopLeft(panel).dy),
-      );
-      expect(
-        tester.getCenter(panel).dy,
-        lessThan(tester.getTopLeft(find.text('저장')).dy),
       );
       expect(tester.getSize(panel).height, lessThan(56));
     }

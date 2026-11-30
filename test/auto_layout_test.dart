@@ -1,6 +1,7 @@
 import 'package:flow/models/design_theme.dart';
 import 'package:flow/widgets/awareness_list_sidebar.dart';
 import 'package:flow/widgets/goal_list_sidebar.dart';
+import 'package:flow/widgets/target_name_field.dart';
 import 'package:flow/widgets/top_bar.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -173,7 +174,11 @@ void main() {
         }
         expect(barSides, {'left', 'right'}, reason: where);
         // 저장 버튼·서식 툴박스 버튼이 창 안에 보인다
-        for (final f in [find.text('저장'), find.byTooltip('글자 편집 목록 열기')]) {
+        for (final f in [
+          find.text('저장'),
+          find.byType(TargetNameField),
+          find.byTooltip('글자 편집 목록 열기'),
+        ]) {
           for (final r in f.evaluate().map(
             (e) => tester.getRect(find.byWidget(e.widget)),
           )) {
