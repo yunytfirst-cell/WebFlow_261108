@@ -361,7 +361,7 @@ void main() {
           title: '일정',
           items: ['항목'],
           runRecords: {'2026-11-29': 1},
-          period: ListPeriod(end: end, target: 30),
+          period: ListPeriod(end: end, target: 30, targetName: ' 쇼츠 100개 '),
         );
         final folded = ListFileService.applyFoldState(
           text,
@@ -371,6 +371,7 @@ void main() {
         for (final content in [text, folded]) {
           final data = ListFileService.parse(content, kind: kind);
           expect(data.period?.target, 30);
+          expect(data.period?.targetName, '쇼츠 100개');
           expect(data.period?.end, end);
           expect(data.items, ['항목']);
           expect(data.runRecords, {'2026-11-29': 1});

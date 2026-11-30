@@ -5,6 +5,7 @@ import 'package:flow/widgets/goal_list_sidebar.dart';
 import 'package:flow/services/list_period.dart';
 import 'package:flow/widgets/counter_box.dart';
 import 'package:flow/widgets/list_period_box.dart';
+import 'package:flow/widgets/target_name_field.dart';
 import 'package:flow/widgets/list_sidebar.dart';
 import 'package:flow/widgets/run_counter_panel.dart';
 import 'package:flutter/material.dart';
@@ -128,7 +129,7 @@ void main() {
     // 2026-11-24: "오늘 실행 N" 대신 "실행" 글자만 보인다
     expect(find.text('실행'), findsOneWidget);
     expect(find.text('오늘 실행'), findsNothing);
-    expect(find.text('0'), findsOneWidget); // 목표수량 0만
+    expect(find.text('0'), findsNothing);
     expect(tester.takeException(), isNull);
 
     await tester.tap(find.byTooltip('오늘 실행 횟수 늘리기'));
@@ -165,7 +166,8 @@ void main() {
       ),
     );
 
-    expect(find.text('누적 0', findRichText: true), findsOneWidget);
+    // 실행 누적과 목표 누적
+    expect(find.text('누적 0'), findsNWidgets(2));
     expect(tester.takeException(), isNull);
 
     for (final width in [768.0, 1280.0]) {
@@ -178,7 +180,8 @@ void main() {
     await tester.pump();
 
     // 오늘 숫자는 보이지 않고, 화살표 결과는 누적에 반영된다
-    expect(find.text('누적 1', findRichText: true), findsOneWidget);
+    expect(find.text('누적 1'), findsOneWidget);
+    expect(find.text('누적 0'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -365,7 +368,7 @@ void main() {
   });
 
   // 2026-11-30: 제목 글자는 없고 기간 박스 윗칸은 문구 → 실행 박스 → 목표수량, 화살표는 누적 오른쪽에 세로 (두 리스트)
-  testWidgets('두 리스트: 기간 박스 윗칸은 문구 → 실행 → 목표수량, 화살표는 누적 오른쪽 세로', (tester) async {
+  testWidgets('두 리스트: 기간 박스 윗칸은 문구 → 실행 → 목표 [입력], 화살표는 누적 오른쪽 세로', (tester) async {
     setWide(tester);
     for (final (sidebar, title) in [
       (goalSidebar([GoalItem()]), '📋성공의열쇠 시스템'),
@@ -381,7 +384,7 @@ void main() {
       final down = tester.getCenter(arrows.last);
       expect(
         up.dx,
-        greaterThan(tester.getTopRight(find.textContaining('누적')).dx),
+        greaterThan(tester.getTopRight(find.textContaining('누적').first).dx),
       );
       expect(down.dy, greaterThan(up.dy));
       expect((down.dx - up.dx).abs(), lessThan(1));
@@ -393,8 +396,18 @@ void main() {
       // 목표수량 박스는 실행 박스 뒤, 같은 높이
       final target = find.byType(CounterBox).last;
       expect(
-        find.descendant(of: target, matching: find.text('목표수량')),
+        find.descendant(of: target, matching: find.text('목표')),
         findsOneWidget,
+      );
+      // 목표 → 입력칸 → 누적 순서
+      final nameField = find.byType(TargetNameField);
+      expect(
+        tester.getTopLeft(nameField).dx,
+        greaterThan(tester.getTopRight(find.text('목표')).dx),
+      );
+      expect(
+        tester.getTopRight(nameField).dx,
+        lessThan(tester.getTopLeft(find.textContaining('누적').last).dx),
       );
       expect(
         tester.getTopLeft(target).dx,

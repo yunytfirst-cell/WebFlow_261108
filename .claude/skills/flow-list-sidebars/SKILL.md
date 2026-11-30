@@ -20,7 +20,7 @@ description: Flow 앱의 "성공의 열쇠(끝장 리스트, GoalListSidebar)"�
    기존 경고(main.dart의 `curly_braces_in_flow_control_structures`)만 남아야 한다(8개. goal_title_display.dart의 `viewportHeight` 경고는 2026-11-24에 없어짐).
 4. **저장**: 규칙·규격이 바뀌었으면 이 문서를 갱신하고, `reference/` 사본을 lib의 현재 파일로 다시 복사한다.
    ```
-   cp lib/services/list_file_service.dart lib/services/run_counter_service.dart lib/widgets/run_counter_panel.dart lib/services/item_text_style.dart lib/services/list_period.dart lib/widgets/counter_box.dart .claude/skills/flow-list-sidebars/reference/
+   cp lib/services/list_file_service.dart lib/services/run_counter_service.dart lib/widgets/run_counter_panel.dart lib/services/item_text_style.dart lib/services/list_period.dart lib/widgets/counter_box.dart lib/widgets/target_name_field.dart .claude/skills/flow-list-sidebars/reference/
    ```
    Stop 훅(`.claude/hooks/list-sidebar-guard.sh`)이 테스트 실패, 사본 불일치, 문서 미갱신을 자동으로 잡는다.
 
@@ -38,6 +38,7 @@ description: Flow 앱의 "성공의 열쇠(끝장 리스트, GoalListSidebar)"�
 | 제목 줄 | `[PJT]: 제목` | `[AWARE]: 제목` |
 | 항목 블록 | `[GOAL:n]` … `[END_GOAL]` | `[AWARE_ITEM:n]` … `[END_AWARE_ITEM]` |
 | 실행 카운터 줄 | `[RUN] 2026-11-12: 3` | `[AWARE_RUN] 2026-11-12: 3` |
+| 목표 글 줄 (기간 줄 다음, 같은 접두어) | `[TARGET_NAME] 쇼츠 업로드` | 같음 |
 | 목표수량 줄 (기간 줄 다음, 둘 다 같은 접두어) | `[TARGET] 30` | 같음 |
 | 카운터 날짜 줄 (목표수량 줄 다음, 같은 접두어) | `[COUNT_DATE] 2026-11-30 ~ 2026-11-28` (실행 ~ 목표) | 같음 |
 | 기간 줄 (제목 줄 다음, 둘 다 같은 접두어) | `[PERIOD] 2026-11-29 ~ 2026-12-31` | 같음 |
@@ -119,7 +120,7 @@ final Function(String?) onLoadDirectoryChanged;
     - 파일 줄 `[COUNT_DATE] 실행날짜 ~ 목표날짜`(`[TARGET]` 다음, `datesKnown`이면 두 날짜가 비어도 씀 — 안 쓰면 다음에 파일 저장 날짜로 되돌아감). 줄 없는 예전 파일은 두 날짜 = 파일 수정 시각으로 시작하고 저장하면 줄이 생긴다. 읽기는 `ListPeriod.readLine`(PERIOD·TARGET·COUNT_DATE 공용). 1.9.0 이하 앱은 이 줄을 항목 글로 본다.
     - 접기·펼치기 파일 쓰기(`_setCollapsed`)는 지금도 수정 시각을 `setLastModified`로 되돌린다(예전 파일의 시작 날짜가 바뀌지 않게).
     - 방법 검토: A. ListPeriod에 날짜·기준 숫자 + 파일 줄 / B. 파일 수정 시각을 되돌림(두 날짜를 따로 못 가짐) → A.
-  - 테스트: `fold_persist_test.dart`가 두 리스트 모두 실제 파일로 "열기 → `11.20` 보임 → 접기/펼치기 뒤에도 수정 시각 그대로 → 글만 저장·올렸다 내림은 날짜 그대로 → 목표수량만 바꿔 저장하면 그 날짜만 오늘 → 다시 열어도 유지 → 실행 바꿔 저장"를 검사, `run_counter_service_test.dart`가 `shortDate` 형식을 검사.
+  - 테스트: `fold_persist_test.dart`가 두 리스트 모두 실제 파일로 "열기 → `11.20` 보임 → 접기/펼치기 뒤에도 수정 시각 그대로 → 글만 저장(목표 글 포함)·목표 글 파일별 유지·올렸다 내림은 날짜 그대로 → 목표수량만 바꿔 저장하면 그 날짜만 오늘 → 다시 열어도 유지 → 실행 바꿔 저장"를 검사, `run_counter_service_test.dart`가 `shortDate` 형식을 검사.
   - **화살표 멈춤** (2026-11-26 사용자 지시 "리스트 내용이 없거나 불러온 파일이 없으면 실적 누적 상·하 동작시키지 말 것", 두 리스트 동일): `RunCounterPanel(enabled:)`(기본 true). `ListSidebar._runCounterEnabled` = `_currentFilePath != null` **그리고** `_hasContent`(제목 또는 항목 글 중 공백 아닌 것이 하나라도). 멈추면 `_changeRunCount`가 바로 끝나고, InkWell onTap null, 아이콘 색 alpha `CounterBox.disabledOpacity`(0.3), 두 화살표 툴팁 모두 `CounterBox.disabledTooltip`(`리스트 파일을 불러오거나 저장한 뒤 쓸 수 있습니다`). 새 리스트는 저장하면(파일이 생기면) 켜진다. 항목 입력은 이미 setState하고, 제목은 리스너에서 `_hasContent`가 바뀔 때만 setState한다(`_lastHasContent`). 방법 검토: A. enabled 값으로 화살표 흐림·멈춤 / B. 콜백에서 값 되돌리기 → A. 테스트: `goal_list_sidebar_test` '두 리스트: 내용이나 파일이 없으면 실행 화살표가 멈춘다'(임시 파일 `tempListFile()`), 위치 검사 테스트는 파일이 없으므로 `find.byTooltip(disabledTooltip).first/.last`로 화살표를 찾는다.
   - 화살표는 `IconButton`이 아니라 `Tooltip`+`InkWell(모서리 4)`+`SizedBox(28×18)`+아이콘 20. 이유: IconButton은 최소 터치 크기 48로 늘어나 박스가 높아진다.
   - 오늘 횟수 숫자와 `오늘 실행` 글자는 **화면에 보이지 않는다**("'오늘 실행 1' 삭제하고 '실행' 글자로 변경"). 화살표는 오늘 횟수(0~99)를 바꾸고 결과는 누적 숫자로 보인다. 파일의 `[RUN] 날짜: n` 기록은 그대로.
@@ -144,7 +145,8 @@ final Function(String?) onLoadDirectoryChanged;
 - **닫기 줄·실행 박스 자리** (2026-11-30 사용자 지시, 그림: 제목 글자에 X, 실행 박스를 아래로; 사용자 선택 "파란 줄 안 왼쪽", 두 리스트 동일): 맨 윗줄에는 닫기(X)만 `Align`(끝장 오른쪽 / 알아차림 왼쪽)으로 둔다. 제목 글자(`ListSidebarSpec.title`)는 **없앴다. 다시 만들지 않는다.** 실행 박스는 기간 박스 윗칸에 둔다(순서는 바로 아래 '윗칸 순서·목표수량', v1.8.1에서만 문구 왼쪽이었음). `responsiveFontSize` = `(짧은 변 * 0.03).clamp(11, 18)`은 제목 입력칸 글자에 계속 쓴다. 
 - **윗칸 순서·목표수량** (2026-11-30 사용자 지시 "실행:90% 계획:10% 글자를 실행 누적 앞으로, 실행누적 뒤에 목표수량을 실행누적 카운터와 동일한 구조로", 사용자 선택 "날짜도 함께 표시", 두 리스트 동일): `ListPeriodBox(headerTrailing: [RunCounterPanel, CounterBox(목표수량)])`. 윗칸(가로 패딩 8) = `FittedBox(scaleDown, Row[문구, 12(headerGap), 실행 누적, 12, 목표수량])` 가운데, 세 개가 **한 묶음으로** 줄어든다(문구에 FittedBox를 따로 두지 않음).
   - 공용 모양 `lib/widgets/counter_box.dart` `CounterBox(label, valueLabel, value, savedDate, enabled, upTooltip, downTooltip, onChange(±1))`(사본 reference). `RunCounterPanel`은 값 계산만 하고 이것을 그린다.
-  - 목표수량: label `목표수량`, valueLabel 없음, 날짜 = `_period.targetDate`(실행 날짜와 따로), 멈춤 조건도 같은 `_runCounterEnabled`, 툴팁 `목표수량 늘리기/줄이기`. 값 = `ListPeriod.target`(0~`maxTarget` 9999, `changeTarget`) — main이 리스트마다 가진 period에 있어 따로 유지되고, 새로만들기 0, 불러오기 파일 값, **저장 버튼으로** 파일에 남는다. 파일 줄 `[TARGET] 30`(`[PERIOD]` 줄 다음, 날짜가 없어도 씀, 0이면 줄 없음), 접기 저장에도 유지. 줄 없는 예전 파일 = 0. 1.8.x 이하 앱은 이 줄을 항목 글로 본다.
+  - **목표 [텍스트 입력]** (2026-11-30 사용자 지시 "목표 [테스트 입력] 날짜 누적 수량 카운터 형태로 변경" — '테스트'는 텍스트의 오타로 확인, 사용자 선택 "자유 글", 두 리스트 동일, v1.10.0): 박스 = `목표 [입력칸] MM.dd 누적 N ↑↓`. `CounterBox(labelTrailing:)`에 `lib/widgets/target_name_field.dart` `TargetNameField`(폭 110, 글자 13, letterSpacing 0 — 기본 0.5면 힌트가 잘림(그림에서 발견), 한 줄, 검정 0.3 채움, 모서리 4, 힌트 `텍스트 입력`)를 넣는다. 입력칸은 파일이 없어도 쓸 수 있다(화살표만 멈춤). 글 = `ListPeriod.targetName`(사이드바 `_targetNameController`의 onChanged로 대입, 불러오기·새로만들기 때 다시 채움), 파일 줄 `[TARGET_NAME] 글`(`[PERIOD]` 다음, 빈 글이면 줄 없음, 앞뒤 공백 자름), 저장 버튼으로 남음. **글만 바뀌면 날짜는 그대로.** 1.9.x 이하 앱은 이 줄을 항목 글로 본다. 방법 검토: A. CounterBox에 labelTrailing / B. 목표 전용 박스 → A.
+  - 목표수량(화면 이름은 위 `목표`): valueLabel `누적 `(v1.9.x에서는 label `목표수량`, valueLabel 없음), 날짜 = `_period.targetDate`(실행 날짜와 따로), 멈춤 조건도 같은 `_runCounterEnabled`, 툴팁 `목표 누적 늘리기/줄이기`. 값 = `ListPeriod.target`(0~`maxTarget` 9999, `changeTarget`) — main이 리스트마다 가진 period에 있어 따로 유지되고, 새로만들기 0, 불러오기 파일 값, **저장 버튼으로** 파일에 남는다. 파일 줄 `[TARGET] 30`(`[PERIOD]` 줄 다음, 날짜가 없어도 씀, 0이면 줄 없음), 접기 저장에도 유지. 줄 없는 예전 파일 = 0. 1.8.x 이하 앱은 이 줄을 항목 글로 본다.
   - 방법 검토: A. CounterBox를 떼어 함께 씀 + ListPeriod.target / B. 실행 박스 복사 + main 상태 추가 → A. 테스트 주의: 카운터가 둘이라 화살표·날짜 찾기는 `RunCounterPanel` 안(descendant)이나 first/last로 한다.
   - 작업 요령(2026-11-30 재발): 긴 bash 명령 하나에 큰 heredoc 여러 개를 넣으면 `unexpected EOF`로 실패한다 → 처음부터 Write로 .py를 만든다.
 - 버튼 순서와 색: 새로만들기(`Icons.note_add`, purpleAccent) · 저장(`Icons.save`, blueAccent) · 불러오기(`Icons.file_open`, greenAccent) · 폴더관리(`Icons.folder`, orangeAccent). `ElevatedButton.icon`, 배경 `color.withValues(alpha: 0.3)`, 아이콘 14, 글자 12 흰색, 모서리 8.
@@ -198,7 +200,7 @@ final Function(String?) onLoadDirectoryChanged;
 - `test/run_counter_service_test.dart`: 줄 생성/읽기, 일반 줄 무시, 접두어가 다른 줄 무시, `todayKey`.
 - `test/list_file_service_test.dart` (2026-11-25): 두 리스트 `[SPAN]` 구간 왕복, 서식 없는 항목은 줄 없음, `applyFoldState` 후 구간 유지, 예전 `[STYLE]` 줄은 항목 전체 구간으로 읽힘.
 - `test/fold_persist_test.dart`(2026-11-25 메모: 실제 파일 IO를 기다리는 테스트라 전체 테스트 중 PC가 바쁘면 가끔 `[true, false, true]` 대신 `[false]`로 실패한다. 이 파일만 다시 돌려 3번 통과하면 시간 문제다. 코드 탓으로 고치기 전에 먼저 따로 돌려 본다): 저장 없이 접기/펼치기 → 다른 파일 → 다시 열기 상태 유지(두 리스트, 실제 파일).
-- `test/goal_list_sidebar_test.dart`: 알아차림 사이드바는 전달받은 카운터만 바꾼다, `실행` 글자만 보이고 오늘 숫자 없음·화살표가 `누적 N`(findRichText)을 바꿈, 제목 글자 없음·기간 박스 윗칸은 문구 → 실행 박스 → 목표수량(같은 높이, 시작날짜 위, 닫기 아래)·저장 버튼 위·화살표 세로(누적 오른쪽)·높이 56 미만·360/768 폭 예외 없음, 폭 600 화면(사이드바 288)에서 항목 글자 14 미만·9.8 이상(두 리스트), 360/768/1280 폭에서 예외 없음, 순번 입력+엔터로 이동·범위 밖 번호는 맨 뒤, 긴 항목에만 접기/펼치기 버튼(두 리스트), 도구 줄(more_vert 없음·↑ 접기 왼쪽·+ 오른쪽·버튼 동작, 🎯는 끝장만), 접기 박스(24×20)는 모든 항목에 있고 방향 아이콘(크기 18 — 실행 카운터 화살표와 구분)은 긴 항목에만, 
+- `test/goal_list_sidebar_test.dart`: 알아차림 사이드바는 전달받은 카운터만 바꾼다, `실행` 글자만 보이고 오늘 숫자 없음·화살표가 `누적 N`(findRichText)을 바꿈, 제목 글자 없음·기간 박스 윗칸은 문구 → 실행 박스 → 목표 [입력칸] 누적(같은 높이, 시작날짜 위, 닫기 아래)·저장 버튼 위·화살표 세로(누적 오른쪽)·높이 56 미만·360/768 폭 예외 없음, 폭 600 화면(사이드바 288)에서 항목 글자 14 미만·9.8 이상(두 리스트), 360/768/1280 폭에서 예외 없음, 순번 입력+엔터로 이동·범위 밖 번호는 맨 뒤, 긴 항목에만 접기/펼치기 버튼(두 리스트), 도구 줄(more_vert 없음·↑ 접기 왼쪽·+ 오른쪽·버튼 동작, 🎯는 끝장만), 접기 박스(24×20)는 모든 항목에 있고 방향 아이콘(크기 18 — 실행 카운터 화살표와 구분)은 긴 항목에만, 
 - 테스트 추가 요령(2026-11-24): Dart 문자열의 `
 `이 든 코드를 bash heredoc 안 python으로 끼워 넣으면 실제 줄바꿈이 되어 파싱 오류가 난다. 그런 코드는 Edit 도구로 넣는다. 접기 아이콘은 실행 카운터 화살표(크기 20)와 같은 아이콘이므로 찾을 때 `size == 18`로 구분한다.
 - 서식 툴박스(2026-11-25): 두 리스트에서 처음엔 `기울임`·`글자 색`이 없고 `글자 편집 목록 열기` 버튼이 `폴더관리` 오른쪽, 열면 보이고 `… 닫기`로 숨음. 선택 없이 누르면 안 바뀜. `항목글자`의 1~3(목글)만 선택하고 굵게·기울임·밑줄·가운데 줄·색·`글자 크게`를 누르면 그 두 글자만 바뀌고(앞뒤 글자는 기본), `styledSpan`이 `항|목글|자`로 나뉘며, 버튼을 눌러도 `lastRange`가 (1,3) 그대로, 앞에 글자를 넣으면 구간이 (2,4)로 밀린다.

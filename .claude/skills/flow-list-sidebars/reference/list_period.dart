@@ -5,17 +5,23 @@
 /// 한쪽만 정했으면 빈 쪽은 비워 둔다(`[PERIOD] 2026-11-29 ~ `). 둘 다 없으면 줄을 쓰지 않는다.
 /// 이 줄이 없는 예전 파일은 기간이 비어 있는 것으로 읽는다.
 /// 목표수량(2026-11-30 사용자 지시)은 다음 줄에 `[TARGET] 30`으로 남는다(0이면 줄 없음).
+/// 목표 글은 `[TARGET_NAME] 쇼츠 업로드`로 남는다(비었으면 줄 없음).
 /// 실행 누적·목표수량 날짜(2026-11-30 사용자 지시 "수량 변화가 있을 때 저장을 누르면 날짜가 변한다")는
 /// `[COUNT_DATE] 실행날짜 ~ 목표날짜`로 남는다. 숫자가 그대로면 저장해도 날짜를 바꾸지 않는다.
 /// 사이드바를 닫아도 유지되도록 main이 객체를 갖고, 사이드바는 값을 바로 고친다.
 class ListPeriod {
-  ListPeriod({this.start, this.end, this.target = 0});
+  ListPeriod({this.start, this.end, this.target = 0, this.targetName = ''});
 
   DateTime? start;
   DateTime? end;
 
   /// 목표수량 (0 ~ [maxTarget])
   int target;
+
+  /// 목표 입력칸 글 (한 줄). 글만 바뀌면 날짜는 그대로다.
+  String targetName;
+
+  static const targetNameLinePrefix = '[TARGET_NAME] ';
 
   /// 실행 누적·목표수량이 바뀐 채 마지막으로 저장된 날짜. 없으면 null.
   DateTime? runDate;
@@ -50,6 +56,7 @@ class ListPeriod {
     start = other.start;
     end = other.end;
     target = other.target;
+    targetName = other.targetName;
     _copySaved(other);
     datesKnown = other.datesKnown;
   }
@@ -114,14 +121,21 @@ class ListPeriod {
       (_hasNoDates
           ? ''
           : '$linePrefix${_key(start)}$_separator${_key(end)}\n') +
+      (targetName.trim().isEmpty
+          ? ''
+          : '$targetNameLinePrefix${targetName.trim()}\n') +
       (target > 0 ? '$targetLinePrefix$target\n' : '') +
       (datesKnown
           ? '$countDateLinePrefix${_key(runDate)}$_separator${_key(targetDate)}\n'
           : '');
 
-  /// 파일의 `[PERIOD]`·`[TARGET]`·`[COUNT_DATE]` 줄이면 값을 채우고 true.
+  /// 파일의 `[PERIOD]`·`[TARGET_NAME]`·`[TARGET]`·`[COUNT_DATE]` 줄이면 값을 채우고 true.
   bool readLine(String line) {
     final text = line.trim();
+    if (text.startsWith(targetNameLinePrefix)) {
+      targetName = text.substring(targetNameLinePrefix.length).trim();
+      return true;
+    }
     if (_targetPattern.firstMatch(text) case final match?) {
       target = int.parse(match.group(1)!).clamp(0, maxTarget);
       return true;

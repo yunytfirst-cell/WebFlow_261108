@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import '../services/run_counter_service.dart';
 
 /// 실행 누적·목표수량이 함께 쓰는 작은 카운터 박스 (2026-11-30, 같은 모양 보장).
-/// `이름 (저장 날짜) 값이름 숫자 ↑↓` 한 줄, 화살표는 세로.
+/// `이름 (입력칸) (저장 날짜) 값이름 숫자 ↑↓` 한 줄, 화살표는 세로.
 /// 폭 맞춤은 부모(기간 박스 윗칸의 FittedBox)가 하므로 고정 크기로만 그린다.
 class CounterBox extends StatelessWidget {
   const CounterBox({
@@ -13,12 +13,16 @@ class CounterBox extends StatelessWidget {
     required this.onChange,
     required this.upTooltip,
     required this.downTooltip,
+    this.labelTrailing,
     this.valueLabel = '',
     this.savedDate,
     this.enabled = true,
   });
 
   final String label;
+
+  /// 이름 바로 뒤에 넣는 위젯 (목표 입력칸)
+  final Widget? labelTrailing;
 
   /// 숫자 바로 앞 글 (예: `누적 `)
   final String valueLabel;
@@ -58,6 +62,10 @@ class CounterBox extends StatelessWidget {
             style: const TextStyle(color: Colors.white70, fontSize: 13),
           ),
           const SizedBox(width: 8),
+          if (labelTrailing case final child?) ...[
+            child,
+            const SizedBox(width: 8),
+          ],
           if (savedDate case final date?) ...[
             Text(
               RunCounterService.shortDate(date),

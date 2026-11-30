@@ -5,6 +5,7 @@ import 'package:flow/services/list_file_service.dart';
 import 'package:flow/services/run_counter_service.dart';
 import 'package:flow/widgets/awareness_list_sidebar.dart';
 import 'package:flow/widgets/goal_list_sidebar.dart';
+import 'package:flow/widgets/target_name_field.dart';
 import 'package:flow/widgets/counter_box.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -158,13 +159,24 @@ void main() {
             : RunCounterService.shortDate(box.savedDate!),
     ];
 
+    final nameField = find.descendant(
+      of: find.byType(TargetNameField),
+      matching: find.byType(TextField),
+    );
+    String name() => tester.widget<TextField>(nameField).controller!.text;
+    await tester.enterText(nameField, '쇼츠 업로드');
     await save();
     expect(dates(), ['11.20', '11.20'], reason: '글만 저장');
+    // 목표 글은 파일마다 따로 남는다
+    await open(tester, pathB);
+    expect(name(), '');
+    await open(tester, pathA);
+    expect(name(), '쇼츠 업로드');
     await press('오늘 실행 횟수 늘리기');
     await press('오늘 실행 횟수 줄이기');
     await save();
     expect(dates(), ['11.20', '11.20'], reason: '올렸다 내림');
-    await press('목표수량 늘리기');
+    await press('목표 누적 늘리기');
     expect(dates(), ['11.20', '11.20'], reason: '저장 전');
     await save();
     expect(dates(), ['11.20', today], reason: '목표수량만 바뀜');
@@ -175,6 +187,9 @@ void main() {
     await press('오늘 실행 횟수 늘리기');
     await save();
     expect(dates(), [today, today], reason: '실행 누적 바뀜');
+    await tester.tap(find.text('새로만들기'));
+    await settleIo(tester);
+    expect(name(), '');
     expect(tester.takeException(), isNull);
   }
 

@@ -6,6 +6,7 @@ import '../services/list_file_service.dart';
 import 'run_counter_panel.dart';
 import 'counter_box.dart';
 import 'list_period_box.dart';
+import 'target_name_field.dart';
 import '../services/list_period.dart';
 import '../services/run_counter_service.dart';
 import 'styled_text_controller.dart';
@@ -175,6 +176,9 @@ class _ListSidebarState<T extends ListSidebarItem>
   late TextEditingController _titleController;
   late List<T> _items;
   late final ListPeriod _period = widget.period ?? ListPeriod();
+  late final _targetNameController = TextEditingController(
+    text: _period.targetName,
+  );
 
   ListSidebarSpec get _spec => widget.spec;
 
@@ -221,6 +225,7 @@ class _ListSidebarState<T extends ListSidebarItem>
       _styleTarget = null;
       _currentFilePath = null;
       _period.clear();
+      _targetNameController.clear();
       widget.runRecords.clear();
     });
     widget.onRunRecordsChanged();
@@ -499,6 +504,7 @@ class _ListSidebarState<T extends ListSidebarItem>
             runTotal: RunCounterService.total(data.runRecords),
             fileDate: savedDate,
           );
+        _targetNameController.text = _period.targetName;
         if (data.title != null) _titleController.text = data.title!;
         for (var i = 0; i < data.items.length; i++) {
           final itemText = data.items[i];
@@ -536,6 +542,7 @@ class _ListSidebarState<T extends ListSidebarItem>
     _numberFocus.dispose();
     _numberController.dispose();
     _listScroll.dispose();
+    _targetNameController.dispose();
     super.dispose();
   }
 
@@ -686,7 +693,7 @@ class _ListSidebarState<T extends ListSidebarItem>
                           accent: _spec.accent,
                           scale: _uiScale,
                           onChanged: () => setState(() {}),
-                          // 2026-11-30 사용자 지시: 문구 → 실행·누적 → 목표수량
+                          // 2026-11-30 사용자 지시: 문구 → 실행·누적 → 목표
                           headerTrailing: [
                             RunCounterPanel(
                               savedDate: _period.runDate,
@@ -695,12 +702,17 @@ class _ListSidebarState<T extends ListSidebarItem>
                               onRecordsChanged: widget.onRunRecordsChanged,
                             ),
                             CounterBox(
-                              label: '목표수량',
+                              label: '목표',
+                              labelTrailing: TargetNameField(
+                                controller: _targetNameController,
+                                onChanged: (text) => _period.targetName = text,
+                              ),
+                              valueLabel: '누적 ',
                               value: _period.target,
                               savedDate: _period.targetDate,
                               enabled: _runCounterEnabled,
-                              upTooltip: '목표수량 늘리기',
-                              downTooltip: '목표수량 줄이기',
+                              upTooltip: '목표 누적 늘리기',
+                              downTooltip: '목표 누적 줄이기',
                               onChange: (delta) =>
                                   setState(() => _period.changeTarget(delta)),
                             ),
