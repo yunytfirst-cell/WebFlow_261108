@@ -386,6 +386,50 @@ void main() {
     });
   }
 
+  // 2026-11-30: 숫자가 바뀐 카운터만 저장할 때 날짜가 바뀐다
+  for (final kind in ListFileKind.values) {
+    test('${kind.name} 카운터 날짜: 바뀐 쪽만 오늘, 접기 저장 뒤에도 유지', () {
+      final old = DateTime(2026, 11, 20);
+      final now = DateTime(2026, 11, 30);
+      final period = ListPeriod()..startTracking(runTotal: 5, fileDate: old);
+      expect(period.toSave(runTotal: 5, now: now).runDate, old);
+      final saved = period.toSave(runTotal: 6, now: now);
+      expect((saved.runDate, saved.targetDate), (now, old));
+      expect(period.runDate, old, reason: '저장에 성공하기 전에는 그대로');
+      // 저장하는 동안 바꾼 목표수량은 지켜지고, 다음 저장 때 바뀐 것으로 본다
+      period
+        ..changeTarget(1)
+        ..markSaved(saved);
+      expect(period.target, 1);
+      final next = period.toSave(runTotal: 6, now: DateTime(2026, 12, 1));
+      expect((next.runDate, next.targetDate), (now, DateTime(2026, 12, 1)));
+
+      final noDates = ListPeriod().toSave(runTotal: 0, now: now);
+      for (final p in [saved, noDates]) {
+        final text = ListFileService.serialize(
+          kind: kind,
+          title: '일정',
+          items: ['항목'],
+          runRecords: const {},
+          period: p,
+        );
+        final folded = ListFileService.applyFoldState(
+          text,
+          kind: kind,
+          screenItems: [(text: '항목', collapsed: true)],
+        );
+        for (final content in [text, folded]) {
+          final data = ListFileService.parse(content, kind: kind);
+          expect(data.items, ['항목']);
+          // 날짜 줄이 있으면 파일 저장 날짜로 바꾸지 않는다
+          data.period!.startTracking(runTotal: 0, fileDate: DateTime(2027));
+          expect(data.period!.runDate, p.runDate);
+          expect(data.period!.targetDate, p.targetDate);
+        }
+      }
+    });
+  }
+
   test('남은 일수 글: D-n / D-Day / D+n / 끝 날짜 없으면 -', () {
     final today = DateTime(2026, 11, 29, 23, 59);
     expect(

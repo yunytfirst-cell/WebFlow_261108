@@ -5,6 +5,7 @@ import 'package:flow/services/list_file_service.dart';
 import 'package:flow/services/run_counter_service.dart';
 import 'package:flow/widgets/awareness_list_sidebar.dart';
 import 'package:flow/widgets/goal_list_sidebar.dart';
+import 'package:flow/widgets/counter_box.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -136,10 +137,44 @@ void main() {
     expect(File(pathA).lastModifiedSync(), savedA);
     expect(find.text('11.20'), findsNWidgets(2));
 
-    // 저장을 누르면 날짜가 오늘로 바뀐다
-    await tester.tap(find.text('저장'));
-    await settleIo(tester);
-    expect(find.text(RunCounterService.shortDate(DateTime.now())), findsNWidgets(2));
+    // 2026-11-30: 숫자가 그대로면 저장해도 날짜가 안 바뀌고, 바뀐 카운터만 오늘이 된다
+    final today = RunCounterService.shortDate(DateTime.now());
+    Future<void> save() async {
+      await tester.tap(find.text('저장'));
+      await settleIo(tester);
+      await tester.tap(find.text('확인'));
+      await settleIo(tester);
+    }
+
+    Future<void> press(String tooltip) async {
+      await tester.tap(find.byTooltip(tooltip));
+      await tester.pump();
+    }
+
+    List<String?> dates() => [
+      for (final box in tester.widgetList<CounterBox>(find.byType(CounterBox)))
+        box.savedDate == null
+            ? null
+            : RunCounterService.shortDate(box.savedDate!),
+    ];
+
+    await save();
+    expect(dates(), ['11.20', '11.20'], reason: '글만 저장');
+    await press('오늘 실행 횟수 늘리기');
+    await press('오늘 실행 횟수 줄이기');
+    await save();
+    expect(dates(), ['11.20', '11.20'], reason: '올렸다 내림');
+    await press('목표수량 늘리기');
+    expect(dates(), ['11.20', '11.20'], reason: '저장 전');
+    await save();
+    expect(dates(), ['11.20', today], reason: '목표수량만 바뀜');
+    // 다른 파일을 열었다 다시 열어도 두 날짜가 따로 남는다
+    await open(tester, pathB);
+    await open(tester, pathA);
+    expect(dates(), ['11.20', today]);
+    await press('오늘 실행 횟수 늘리기');
+    await save();
+    expect(dates(), [today, today], reason: '실행 누적 바뀜');
     expect(tester.takeException(), isNull);
   }
 

@@ -15,8 +15,8 @@ class RunCounterPanel extends StatefulWidget {
   final Map<String, int> runRecords;
   final VoidCallback onRecordsChanged;
 
-  /// 열린 리스트 파일을 마지막으로 저장한 날짜 (2026-11-26 사용자 지시). 저장하면 오늘이 된다.
-  /// 열린 파일이 없으면 null이고 날짜를 보이지 않는다.
+  /// 누적 숫자가 바뀐 채 마지막으로 저장된 날짜 (2026-11-30 사용자 지시: 숫자가 그대로면 저장해도 안 바뀜).
+  /// 없으면 null이고 날짜를 보이지 않는다.
   final DateTime? savedDate;
 
   /// 화살표를 누를 수 있는지 (2026-11-26 사용자 지시: 리스트 내용이 없거나 불러온 파일이 없으면 멈춤).

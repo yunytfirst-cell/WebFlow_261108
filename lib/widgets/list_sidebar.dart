@@ -7,6 +7,7 @@ import 'run_counter_panel.dart';
 import 'counter_box.dart';
 import 'list_period_box.dart';
 import '../services/list_period.dart';
+import '../services/run_counter_service.dart';
 import 'styled_text_controller.dart';
 import 'text_format_toolbox.dart';
 
@@ -219,7 +220,6 @@ class _ListSidebarState<T extends ListSidebarItem>
       _numberEditIndex = null;
       _styleTarget = null;
       _currentFilePath = null;
-      _savedDate = null;
       _period.clear();
       widget.runRecords.clear();
     });
@@ -379,6 +379,11 @@ class _ListSidebarState<T extends ListSidebarItem>
           ? previousPath
           : null;
       savePath = file.path;
+      // 2026-11-30 사용자 지시: 숫자가 바뀐 카운터만 날짜를 오늘로
+      final savedPeriod = _period.toSave(
+        runTotal: RunCounterService.total(widget.runRecords),
+        now: DateTime.now(),
+      );
       final content = ListFileService.serialize(
         kind: _spec.kind,
         title: _titleController.text,
@@ -386,13 +391,13 @@ class _ListSidebarState<T extends ListSidebarItem>
         collapsed: _items.map((item) => item.collapsed).toList(),
         spans: _items.map((item) => item.controller.spans).toList(),
         runRecords: widget.runRecords,
-        period: _period,
+        period: savedPeriod,
       );
 
       await file.writeAsString(content, flush: true);
       _currentFilePath = file.path;
-      // 2026-11-26 사용자 지시: 저장하면 실행 박스의 날짜가 오늘로 바뀐다
-      if (mounted) setState(() => _savedDate = DateTime.now());
+      _period.markSaved(savedPeriod);
+      if (mounted) setState(() {});
       widget.onFilePathChanged(file.path);
       widget.onItemsChanged(_items);
       if (mounted) {
@@ -417,10 +422,6 @@ class _ListSidebarState<T extends ListSidebarItem>
   /// 저장 버튼을 누르지 않고 앱을 닫았다 다시 열어도 사용자가 정한 상태가 유지된다.
   /// 디스크의 제목·항목·카운터는 그대로 두고 접힘 표시만 바꾼다(저장 안 한 편집은 섞지 않음).
   Future<void> _foldWrite = Future.value();
-
-  /// 실행 박스에 보이는 저장 날짜 = 열린 파일의 마지막 저장(수정) 시각 (2026-11-26 사용자 지시).
-  /// 파일 형식을 바꾸지 않아 예전 파일도 그대로 날짜가 보인다.
-  DateTime? _savedDate;
 
   /// 리스트에 내용(제목 또는 항목 글)이 하나라도 있는지.
   bool get _hasContent =>
@@ -458,7 +459,7 @@ class _ListSidebarState<T extends ListSidebarItem>
           kind: _spec.kind,
           screenItems: screenItems,
         );
-        // 접기·펼치기는 저장이 아니므로 실행 박스 날짜(파일 수정 시각)를 그대로 둔다
+        // 접기·펼치기는 저장이 아니므로 파일 수정 시각(예전 파일의 카운터 날짜)을 그대로 둔다
         final savedAt = await file.lastModified();
         await file.writeAsString(updated, flush: true);
         await file.setLastModified(savedAt);
@@ -492,7 +493,12 @@ class _ListSidebarState<T extends ListSidebarItem>
         widget.runRecords
           ..clear()
           ..addAll(data.runRecords);
-        _period.setFrom(data.period ?? ListPeriod());
+        _period
+          ..setFrom(data.period ?? ListPeriod())
+          ..startTracking(
+            runTotal: RunCounterService.total(data.runRecords),
+            fileDate: savedDate,
+          );
         if (data.title != null) _titleController.text = data.title!;
         for (var i = 0; i < data.items.length; i++) {
           final itemText = data.items[i];
@@ -506,7 +512,6 @@ class _ListSidebarState<T extends ListSidebarItem>
 
         if (_items.isEmpty) _items.add(widget.newItem());
         _currentFilePath = file.path;
-        _savedDate = savedDate;
         widget.onFilePathChanged(file.path);
         widget.onItemsChanged(_items);
       });
@@ -576,7 +581,13 @@ class _ListSidebarState<T extends ListSidebarItem>
     _titleController = TextEditingController(text: widget.initialTitle);
     _items = widget.initialItems;
     _currentFilePath = widget.initialFilePath;
-    _savedDate = _fileSavedDate(_currentFilePath);
+    // 닫았다 다시 연 사이드바는 main의 기간이 날짜·기준 숫자를 이미 갖고 있다
+    if (_currentFilePath != null && !_period.datesKnown) {
+      _period.startTracking(
+        runTotal: RunCounterService.total(widget.runRecords),
+        fileDate: _fileSavedDate(_currentFilePath),
+      );
+    }
 
     _titleController.addListener(() {
       widget.onTitleChanged(_titleController.text);
@@ -678,7 +689,7 @@ class _ListSidebarState<T extends ListSidebarItem>
                           // 2026-11-30 사용자 지시: 문구 → 실행·누적 → 목표수량
                           headerTrailing: [
                             RunCounterPanel(
-                              savedDate: _savedDate,
+                              savedDate: _period.runDate,
                               enabled: _runCounterEnabled,
                               runRecords: widget.runRecords,
                               onRecordsChanged: widget.onRunRecordsChanged,
@@ -686,7 +697,7 @@ class _ListSidebarState<T extends ListSidebarItem>
                             CounterBox(
                               label: '목표수량',
                               value: _period.target,
-                              savedDate: _savedDate,
+                              savedDate: _period.targetDate,
                               enabled: _runCounterEnabled,
                               upTooltip: '목표수량 늘리기',
                               downTooltip: '목표수량 줄이기',

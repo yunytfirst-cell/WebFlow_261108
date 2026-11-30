@@ -29,7 +29,7 @@ class CounterBox extends StatelessWidget {
   final String upTooltip;
   final String downTooltip;
 
-  /// 열린 리스트 파일의 저장 날짜. null이면 날짜를 보이지 않는다.
+  /// 숫자가 바뀐 채 마지막으로 저장된 날짜. null이면 날짜를 보이지 않는다.
   final DateTime? savedDate;
 
   /// false면 화살표가 멈추고 흐려진다.

@@ -198,7 +198,8 @@ class ListFileService {
 
     final runRecords = <String, int>{};
     String? title;
-    ListPeriod? period;
+    final period = ListPeriod();
+    var hasPeriod = false;
     String? markedItem;
     final legacyItem = StringBuffer();
 
@@ -247,10 +248,8 @@ class ListFileService {
         );
         if (run != null) {
           runRecords[run.key] = run.value;
-        } else if (ListPeriod.parseLine(line) case final p?) {
-          period = p..target = period?.target ?? 0;
-        } else if (ListPeriod.parseTarget(line) case final t?) {
-          (period ??= ListPeriod()).target = t;
+        } else if (period.readLine(line)) {
+          hasPeriod = true;
         } else if (RunCounterService.isRunLine(line)) {
           // 다른 리스트의 실행 카운터 줄은 이 리스트 카운터에 섞지 않는다.
         } else if (line.startsWith('[PJT]: ') || line.startsWith('[AWARE]: ')) {
@@ -277,7 +276,7 @@ class ListFileService {
       runRecords: runRecords,
       collapsed: collapsed,
       spans: spans,
-      period: period,
+      period: hasPeriod ? period : null,
     );
   }
 
