@@ -3,11 +3,11 @@ import 'package:flutter/material.dart';
 import '../services/list_period.dart';
 
 /// 리스트 기간 박스 (2026-11-29 사용자 지시, 두 리스트 동일).
-/// 사이드바 제목 줄(실행 박스 + 제목)과 제목 입력칸 사이에 둔다.
+/// 사이드바 닫기(X) 줄과 제목 입력칸 사이에 둔다.
 ///
 /// ```
 /// ┌──────────────────────────────┐
-/// │   실행 : 90%    계획 : 10%    │  ← 리스트 색 그라데이션, 고정 문구
+/// │ [실행·누적] 실행:90% 계획:10% │  ← 리스트 색 그라데이션, 고정 문구
 /// ├──────────────────────────────┤
 /// │ 시작날짜 │ 남은일수 │ 끝나는 날짜 │
 /// │ [날짜]   │ [D-12]   │ [날짜]     │  ← 시작·끝은 누르면 달력, 길게 누르면 지움
@@ -21,6 +21,7 @@ class ListPeriodBox extends StatelessWidget {
     required this.onChanged,
     this.scale = 1.0,
     this.today,
+    this.headerLeading,
   });
 
   final ListPeriod period;
@@ -34,6 +35,9 @@ class ListPeriodBox extends StatelessWidget {
 
   /// 남은 일수 기준일 (테스트용). null이면 오늘.
   final DateTime? today;
+
+  /// 윗칸 왼쪽에 넣는 위젯 (실행·누적 박스). null이면 문구만 가운데.
+  final Widget? headerLeading;
 
   static const headerText = '실행 : 90%    계획 : 10%';
   static const startLabel = '시작날짜';
@@ -140,6 +144,18 @@ class ListPeriodBox extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final now = today ?? DateTime.now();
+    final leading = headerLeading;
+    final header = FittedBox(
+      fit: BoxFit.scaleDown,
+      child: Text(
+        headerText,
+        style: TextStyle(
+          color: Colors.white,
+          fontSize: _sz(headerFontSize),
+          fontWeight: FontWeight.w600,
+        ),
+      ),
+    );
     final inner = Radius.circular(radius - borderWidth);
     return Container(
       decoration: BoxDecoration(
@@ -151,7 +167,10 @@ class ListPeriodBox extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Container(
-            padding: EdgeInsets.symmetric(vertical: _sz(4)),
+            padding: EdgeInsets.symmetric(
+              horizontal: _sz(padding),
+              vertical: _sz(4),
+            ),
             decoration: BoxDecoration(
               borderRadius: BorderRadius.only(topLeft: inner, topRight: inner),
               border: Border(
@@ -164,17 +183,22 @@ class ListPeriodBox extends StatelessWidget {
                 ],
               ),
             ),
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              child: Text(
-                headerText,
-                style: TextStyle(
-                  color: Colors.white,
-                  fontSize: _sz(headerFontSize),
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ),
+            child: leading == null
+                ? header
+                // 반씩 나눠 서로 겹치지 않고, 좁으면 각자 줄어든다
+                : Row(
+                    children: [
+                      Expanded(
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.centerLeft,
+                          child: leading,
+                        ),
+                      ),
+                      SizedBox(width: _sz(columnGap)),
+                      Expanded(child: header),
+                    ],
+                  ),
           ),
           Padding(
             padding: EdgeInsets.all(_sz(padding)),

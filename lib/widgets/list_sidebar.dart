@@ -36,7 +36,6 @@ class ListSidebarItem {
 class ListSidebarSpec {
   const ListSidebarSpec({
     required this.kind,
-    required this.title,
     required this.titleHint,
     required this.itemHint,
     required this.defaultFileName,
@@ -49,8 +48,7 @@ class ListSidebarSpec {
   /// 파일 형식·저장 폴더
   final ListFileKind kind;
 
-  /// 패널 제목, 제목 입력칸 힌트, 항목 입력칸 힌트
-  final String title;
+  /// 제목 입력칸 힌트, 항목 입력칸 힌트
   final String titleHint;
   final String itemHint;
 
@@ -72,7 +70,6 @@ class ListSidebarSpec {
 
   static const goal = ListSidebarSpec(
     kind: ListFileKind.goal,
-    title: "📋성공의열쇠 시스템",
     titleHint: "오늘의 스케줄",
     itemHint: "할 일 입력...",
     defaultFileName: '미정_스케줄',
@@ -84,7 +81,6 @@ class ListSidebarSpec {
 
   static const awareness = ListSidebarSpec(
     kind: ListFileKind.awareness,
-    title: "👁️ 알아차림 리스트",
     titleHint: "오늘의 알아차림",
     itemHint: "내용 입력...",
     defaultFileName: '미정_알아차림',
@@ -633,36 +629,6 @@ class _ListSidebarState<T extends ListSidebarItem>
       icon: const Icon(Icons.close, color: Colors.white70),
       onPressed: widget.onClose,
     );
-    // 2026-11-24 사용자 지시: 실행·누적 박스를 제목 아이콘 바로 앞에 둔다.
-    // 둘을 한 FittedBox로 묶어 폭이 좁으면 함께 줄어든다(오토 레이아웃).
-    final titleGroup = Expanded(
-      child: Center(
-        child: FittedBox(
-          fit: BoxFit.scaleDown,
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              RunCounterPanel(
-                savedDate: _savedDate,
-                enabled: _runCounterEnabled,
-                runRecords: widget.runRecords,
-                onRecordsChanged: widget.onRunRecordsChanged,
-              ),
-              const SizedBox(width: 10),
-              Text(
-                _spec.title,
-                style: TextStyle(
-                  color: Colors.white,
-                  fontSize: responsiveFontSize,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-
     return Listener(
       onPointerDown: (_) => widget.onBringToFront?.call(),
       child: Align(
@@ -692,15 +658,15 @@ class _ListSidebarState<T extends ListSidebarItem>
                       const SizedBox(height: 20),
                       Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 10),
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          // 닫기(X)는 화면 바깥쪽 끝에 둔다
-                          children: dockRight
-                              ? [titleGroup, closeButton]
-                              : [closeButton, titleGroup],
+                        // 닫기(X)는 화면 바깥쪽 끝에 둔다 (2026-11-30 사용자 지시: 제목 글자 없음)
+                        child: Align(
+                          alignment: dockRight
+                              ? Alignment.centerRight
+                              : Alignment.centerLeft,
+                          child: closeButton,
                         ),
                       ),
-                      // 2026-11-29 사용자 지시: 제목 줄과 제목 입력칸 사이에 기간 박스
+                      // 2026-11-29 사용자 지시: 닫기 줄과 제목 입력칸 사이에 기간 박스
                       Padding(
                         padding: const EdgeInsets.fromLTRB(15, 10, 15, 0),
                         child: ListPeriodBox(
@@ -708,6 +674,13 @@ class _ListSidebarState<T extends ListSidebarItem>
                           accent: _spec.accent,
                           scale: _uiScale,
                           onChanged: () => setState(() {}),
+                          // 2026-11-30 사용자 지시: 실행·누적 박스는 윗칸 왼쪽
+                          headerLeading: RunCounterPanel(
+                            savedDate: _savedDate,
+                            enabled: _runCounterEnabled,
+                            runRecords: widget.runRecords,
+                            onRecordsChanged: widget.onRunRecordsChanged,
+                          ),
                         ),
                       ),
                       Padding(

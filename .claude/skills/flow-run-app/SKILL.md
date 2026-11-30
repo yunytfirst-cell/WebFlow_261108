@@ -20,6 +20,7 @@ description: Flow 앱 작업을 마친 뒤 사용자가 직접 확인할 수 있
 - 앱을 띄우기 **전에** 사용자가 이번에 요청한 동작이 실제로 되는지 먼저 확인한다. analyze/test 통과만으로 끝내지 않는다.
 - 확인 방법: 요청한 동작을 직접 재는 **위젯 테스트를 추가**해 (1) 새 코드에서 통과하고 (2) 예전 코드(`git show vX.Y.Z:파일 > 파일` 후 테스트, 끝나면 `git checkout HEAD -- 파일`)에서는 실패하는지 본다. 둘 다 맞아야 "확인했다"고 말한다.
   - 예: 알아차림 스크롤바와 폭 조절 드래그 영역이 겹침(v1.7.6) → `test/auto_layout_test.dart`에서 ListView 오른쪽 10px(스크롤바)과 `resizeLeftRight` MouseRegion이 겹치지 않는지 검사. v1.7.5 코드에서 실패, v1.7.6에서 통과.
+- 리스트 사이드바 배치를 바꿨으면 커밋 전에 `flutter test integration_test/identity_snapshot_test.dart -d windows --dart-define=OUT=build/identity_after`(약 1분 30초)로 그림을 찍어 goal_default.png·awareness_default.png를 직접 본다 (2026-11-30, 앱을 조작하지 않고 실제 모양 확인).
 - 답변에 "확인: 무엇을 어떻게 확인했는지(테스트 이름, 예전 코드 실패 여부)"를 한 줄로 쓴다. 테스트로 잴 수 없는 것(색·느낌)은 확인하지 못했다고 말한다.
 - 사용자가 "실행"만 말해도, 직전 작업이 확인되지 않았으면 확인부터 하고 띄운다.
 - 앱이 이미 떠 있는데 "실행"이라고 하면 창이 안 보이는 것일 수 있다. 다시 띄우면서 확인되지 않은 부분을 먼저 확인한다.

@@ -45,8 +45,8 @@ class _RunCounterPanelState extends State<RunCounterPanel> {
     widget.onRecordsChanged();
   }
 
-  // 2026-11-24 사용자 지시: 사이드바 제목 앞에 붙는 작은 박스. `실행` → (저장 날짜) → `누적 N` → 위/아래 화살표(세로).
-  // 폭 맞춤은 부모(제목 줄의 FittedBox)가 하므로 여기서는 고정 크기로만 그린다.
+  // 2026-11-24 사용자 지시: 작은 박스 (2026-11-30부터 기간 박스 윗칸 왼쪽). `실행` → (저장 날짜) → `누적 N` → 위/아래 화살표(세로).
+  // 폭 맞춤은 부모(기간 박스 윗칸의 FittedBox)가 하므로 여기서는 고정 크기로만 그린다.
   @override
   Widget build(BuildContext context) {
     return Container(

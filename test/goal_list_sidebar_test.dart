@@ -357,8 +357,8 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  // 2026-11-24: 실행 박스는 제목 앞(위쪽 제목 줄), 화살표는 누적 오른쪽에 세로 (두 리스트)
-  testWidgets('두 리스트: 실행 박스는 제목 앞, 화살표는 누적 오른쪽 세로', (tester) async {
+  // 2026-11-30: 제목 글자는 없고 실행 박스는 기간 박스 윗칸 왼쪽, 화살표는 누적 오른쪽에 세로 (두 리스트)
+  testWidgets('두 리스트: 실행 박스는 기간 박스 윗칸 왼쪽, 화살표는 누적 오른쪽 세로', (tester) async {
     setWide(tester);
     for (final (sidebar, title) in [
       (goalSidebar([GoalItem()]), '📋성공의열쇠 시스템'),
@@ -378,7 +378,21 @@ void main() {
       final panel = find.byType(RunCounterPanel);
       expect(
         tester.getTopRight(panel).dx,
-        lessThan(tester.getTopLeft(find.text(title)).dx),
+        lessThan(tester.getTopLeft(find.text(ListPeriodBox.headerText)).dx),
+      );
+      expect(find.text(title), findsNothing);
+      expect(
+        find.descendant(of: find.byType(ListPeriodBox), matching: panel),
+        findsOneWidget,
+      );
+      expect(
+        tester.getBottomLeft(panel).dy,
+        lessThan(tester.getTopLeft(find.text(ListPeriodBox.startLabel)).dy),
+      );
+      // 닫기(X)는 기간 박스 위
+      expect(
+        tester.getBottomLeft(find.byIcon(Icons.close).first).dy,
+        lessThan(tester.getTopLeft(panel).dy),
       );
       expect(
         tester.getCenter(panel).dy,
@@ -395,7 +409,7 @@ void main() {
   });
 
   // 2026-11-29 사용자 지시: 제목 줄과 제목 입력칸 사이에 기간 박스 (두 리스트)
-  testWidgets('두 리스트: 기간 박스는 제목 줄 아래, 제목 입력칸 위', (tester) async {
+  testWidgets('두 리스트: 기간 박스는 닫기 줄 아래, 제목 입력칸 위', (tester) async {
     setWide(tester);
     for (final (sidebar, hint) in [
       (goalSidebar([GoalItem()]), '오늘의 스케줄'),
@@ -417,7 +431,7 @@ void main() {
       expect(
         tester.getTopLeft(box).dy,
         greaterThanOrEqualTo(
-          tester.getBottomLeft(find.byType(RunCounterPanel)).dy,
+          tester.getBottomLeft(find.byIcon(Icons.close).first).dy,
         ),
       );
       final titleField = find.widgetWithText(TextField, hint);
