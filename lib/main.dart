@@ -13,6 +13,7 @@ import 'widgets/awareness_list_sidebar.dart';
 import 'widgets/settings_dialog.dart';
 import 'widgets/background_engine.dart';
 import 'widgets/daily_schedule_dialog.dart';
+import 'widgets/focus_mode/focus_mode_screen.dart';
 
 import 'models/display_mode.dart';
 import 'models/clock_marker.dart';
@@ -24,6 +25,7 @@ import 'widgets/modes/slim_mode_view.dart';
 import 'services/meta_service.dart';
 import 'services/audio_manager.dart';
 import 'services/daily_schedule_service.dart';
+import 'services/focus_mode_settings.dart';
 import 'package:video_player/video_player.dart';
 import 'models/design_theme.dart';
 import 'app_version.dart';
@@ -149,6 +151,10 @@ class _MainAreaState extends State<MainArea> with WindowListener {
   double _uiOpacity = 1.0;
   VideoPlayerController? _videoPlayerController;
   bool _isMaximized = false;
+  // 2026-12-06 집중모드: 설정 켜짐 여부 / 지금 전체화면 안내 중인지 / 시작 전 전체화면이었는지
+  bool _focusModeOn = false;
+  bool _focusModeActive = false;
+  bool _wasFullScreenBeforeFocus = false;
 
   LogicalKeyboardKey? _targetKey;
   final FocusNode _focusNode = FocusNode();
@@ -177,6 +183,32 @@ class _MainAreaState extends State<MainArea> with WindowListener {
     WidgetsBinding.instance.addPostFrameCallback(
       (_) => _focusNode.requestFocus(),
     );
+    FocusModeSettings.load().then((on) {
+      if (mounted) setState(() => _focusModeOn = on);
+    });
+  }
+
+  bool get _isDesktop =>
+      !kIsWeb && (Platform.isWindows || Platform.isLinux || Platform.isMacOS);
+
+  /// 끝장 리스트 🎯로 보내면 창을 전체화면으로 하고 집중모드 안내를 띄운다.
+  Future<void> _startFocusMode() async {
+    if (_focusModeActive) return;
+    setState(() => _focusModeActive = true);
+    if (_isDesktop) {
+      _wasFullScreenBeforeFocus = await windowManager.isFullScreen();
+      if (!_wasFullScreenBeforeFocus) await windowManager.setFullScreen(true);
+    }
+  }
+
+  /// 마지막 글 다음 누름·Esc: 안내를 닫고 원래 창 크기·메인 화면으로 돌아간다.
+  Future<void> _endFocusMode() async {
+    if (!_focusModeActive) return;
+    setState(() => _focusModeActive = false);
+    _focusNode.requestFocus();
+    if (_isDesktop && !_wasFullScreenBeforeFocus) {
+      await windowManager.setFullScreen(false);
+    }
   }
 
   @override
@@ -394,6 +426,7 @@ class _MainAreaState extends State<MainArea> with WindowListener {
         initialBgOpacity: _bgOpacity,
         initialUiOpacity: _uiOpacity,
         initialTargetKey: _targetKey,
+        initialFocusModeOn: _focusModeOn,
         onApply:
             ({
               newSeconds,
@@ -404,6 +437,7 @@ class _MainAreaState extends State<MainArea> with WindowListener {
               newBgOpacity,
               newUiOpacity,
               newKey,
+              newFocusMode,
             }) {
               setState(() {
                 if (newSeconds != null) {
@@ -427,6 +461,10 @@ class _MainAreaState extends State<MainArea> with WindowListener {
                 if (newBgOpacity != null) _bgOpacity = newBgOpacity;
                 if (newUiOpacity != null) _uiOpacity = newUiOpacity;
                 if (newKey != null) _targetKey = newKey;
+                if (newFocusMode != null) {
+                  _focusModeOn = newFocusMode;
+                  FocusModeSettings.save(newFocusMode);
+                }
                 _isRunningNotifier.value = wasRunning;
               });
             },
@@ -657,6 +695,10 @@ class _MainAreaState extends State<MainArea> with WindowListener {
                     ),
                   ),
                 ),
+                if (_focusModeActive)
+                  Positioned.fill(
+                    child: FocusModeScreen(onFinish: _endFocusMode),
+                  ),
               ],
             );
           },
@@ -690,7 +732,13 @@ class _MainAreaState extends State<MainArea> with WindowListener {
         loadDirectory: _goalLoadDirectory,
         onLoadDirectoryChanged: (v) => _goalLoadDirectory = v,
         selectedGoal: _mainFromAwareness ? '' : _selectedSubGoal,
-        onSelectGoal: (g) => _selectForMain(g, fromAwareness: false),
+        onSelectGoal: (g) {
+          _selectForMain(g, fromAwareness: false);
+          // 집중모드가 켜져 있고 항목이 메인에 보내졌으면(같은 🎯로 끈 경우 제외) 시작
+          if (_focusModeOn && g.isNotEmpty && _selectedSubGoal == g) {
+            _startFocusMode();
+          }
+        },
         onDeleteGoal: (g) => _deleteFromMain(g, fromAwareness: false),
         onClose: () => setState(() => _showSidebar = false),
       ),

@@ -1,0 +1,33 @@
+---
+name: flow-focus-mode
+description: Flow 앱의 집중모드(설정 스위치, 끝장 리스트 🎯 → 전체화면 안내 13장, 네온 물결 배경)를 만들거나 고칠 때 먼저 불러온다. lib/widgets/focus_mode/, lib/services/focus_mode_settings.dart, "집중모드", "초집중 몰입", "전체화면 안내" 요청에 사용한다.
+---
+
+# Flow 집중모드
+
+사용자 지시(2026-12-06, v1.11.0): 설정에 집중모드를 만들고, 켜져 있으면 끝장 리스트에서 🎯(메인 화면으로 보내기)를 누를 때 메인 화면이 **전체화면 집중모드**로 들어간다.
+
+## 동작
+
+1. 설정 창(`settings_dialog.dart`)의 스위치 `집중모드 (끝장 리스트 🎯 → 전체화면 안내)` (key `focusModeSwitch`, `_switchRow` 공용 줄 — 알람 스위치도 같은 함수). `onApply(newFocusMode:)` → main `_focusModeOn` + `FocusModeSettings.save`.
+2. 저장: `문서/FlowSettings/focus_mode.json` = `{"enabled": true}`. 파일이 없거나 깨지면 꺼짐. 앱 시작 때 `FocusModeSettings.load()` (main initState). 테스트는 `FocusModeSettings.overrideDirectory`로 임시 폴더를 쓴다.
+3. 시작: main `GoalListSidebar(onSelectGoal:)`에서 `_selectForMain` 뒤 `_focusModeOn && g.isNotEmpty && _selectedSubGoal == g`이면 `_startFocusMode()` (같은 🎯로 끈 경우·빈 값은 시작 안 함). **끝장 리스트만** — 알아차림 리스트 🎯는 시작하지 않는다(사용자 선택, 두 리스트 대칭의 예외).
+4. `_startFocusMode`: `windowManager.isFullScreen()`을 기억(`_wasFullScreenBeforeFocus`) → `setFullScreen(true)`, Stack 맨 위에 `Positioned.fill(FocusModeScreen)`.
+5. `_endFocusMode` (마지막 글 다음 누름, 또는 Esc): 안내를 닫고 메인 `_focusNode`로 초점을 돌려주고, 시작 전 전체화면이 아니었으면 `setFullScreen(false)`.
+
+## 화면 (`lib/widgets/focus_mode/focus_mode_screen.dart`)
+
+- 글은 `focus_mode_steps.dart`의 `focusModeSteps` 13장: X 제목 → 3 → 2 → 1 → Y 제목 → 4 → 3 → 2 → 1 → Z 제목 → 2 → 1 → 0. **X·Y·Z·번호는 화면에 보이지 않는다**(주석에만). 글만 정중앙, 흰 굵은 글 + 기본 색 네온 그림자.
+- 사용자가 준 문장의 오타는 고쳐서 넣었다(사용자 승인): 노세요/노우세요→놓으세요, 풋시압→푸시업, 기지게을→기지개를, 체면→최면, 천천이→천천히. 긴 문장은 `\n`으로 줄을 나눈다.
+- 넘김: 클릭·터치(GestureDetector opaque) / Enter·NumpadEnter. Esc = 끝. 다른 키는 handled로 막아 카운터 단축키가 메인으로 가지 않는다.
+- 배경: `screenBackground`(0xFF05050A) 위에 `_NeonWavePainter` 물결 4줄(빛 번짐 blur 16 + 가운데 선 2.5), `AnimationController` 6초 반복, `RepaintBoundary`로 글은 다시 그리지 않는다. 글마다 `neonColors`(7색)를 돌아가며 `ColorTween` 0.7초로 색이 바뀐다. 글은 `AnimatedSwitcher` 0.4초.
+- 글자 크기 = 화면 짧은 변 × 0.055 (22~72로 제한), 여백 = 짧은 변 × 0.08 (오토레이아웃).
+
+## 테스트
+
+`test/focus_mode_test.dart`: 13장·번호 없음, 클릭·엔터 넘김·마지막에 끝, Esc, 글마다 색 다름, 창 크기 3개 × 글자 크기 1.0/1.6 넘침 없음, 설정 파일 저장·읽기, 설정 스위치 → onApply. 반복 애니메이션이 있어 `pumpAndSettle` 대신 `pump(Duration)`을 쓴다(무한 대기 방지).
+
+## 고칠 때
+
+- 글을 바꾸려면 `focus_mode_steps.dart`만 고친다(13장 수가 바뀌면 테스트 숫자도).
+- 색·속도·크기는 `FocusModeScreen`의 이름 붙은 상수만 바꾼다.

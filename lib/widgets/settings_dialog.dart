@@ -16,6 +16,7 @@ class SettingsDialog extends StatefulWidget {
   final double initialBgOpacity;
   final double initialUiOpacity;
   final LogicalKeyboardKey? initialTargetKey;
+  final bool initialFocusModeOn;
   
   final Function({
     int? newSeconds, 
@@ -25,7 +26,8 @@ class SettingsDialog extends StatefulWidget {
     double? newSpeed, 
     double? newBgOpacity, 
     double? newUiOpacity,
-    LogicalKeyboardKey? newKey
+    LogicalKeyboardKey? newKey,
+    bool? newFocusMode,
   }) onApply;
 
   const SettingsDialog({
@@ -38,6 +40,7 @@ class SettingsDialog extends StatefulWidget {
     required this.initialBgOpacity,
     required this.initialUiOpacity,
     required this.initialTargetKey,
+    this.initialFocusModeOn = false,
     required this.onApply,
   });
 
@@ -56,6 +59,7 @@ class _SettingsDialogState extends State<SettingsDialog> {
   late double _bgOpacity;
   late double _uiOpacity;
   LogicalKeyboardKey? _tempTargetKey;
+  late bool _focusModeOn;
   final FocusNode _keyFocusNode = FocusNode();
 
   @override
@@ -71,6 +75,7 @@ class _SettingsDialogState extends State<SettingsDialog> {
     _bgOpacity = widget.initialBgOpacity;
     _uiOpacity = widget.initialUiOpacity;
     _tempTargetKey = widget.initialTargetKey;
+    _focusModeOn = widget.initialFocusModeOn;
     _keyFocusNode.requestFocus();
   }
 
@@ -170,17 +175,10 @@ class _SettingsDialogState extends State<SettingsDialog> {
                 _reflectBtn("키 반영", () => widget.onApply(newKey: _tempTargetKey)),
               ]),
 
-              Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.05), borderRadius: BorderRadius.circular(8)),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    const Text("알람 소리 및 영상 음소거", style: TextStyle(color: Colors.white, fontSize: 14)),
-                    Switch(value: _isAlarmOn, onChanged: (val) { setState(() => _isAlarmOn = val); widget.onApply(newAlarm: val); }, activeThumbColor: Colors.greenAccent),
-                  ],
-                ),
-              ),
+              _switchRow("알람 소리 및 영상 음소거", _isAlarmOn, (val) { setState(() => _isAlarmOn = val); widget.onApply(newAlarm: val); }),
+              const SizedBox(height: 10),
+              // 2026-12-06: 켜 두면 끝장 리스트 🎯로 보낼 때 전체화면 집중모드 안내가 시작된다
+              _switchRow("집중모드 (끝장 리스트 🎯 → 전체화면 안내)", _focusModeOn, (val) { setState(() => _focusModeOn = val); widget.onApply(newFocusMode: val); }, key: const ValueKey('focusModeSwitch')),
             ],
           ),
         ),
@@ -199,6 +197,17 @@ class _SettingsDialogState extends State<SettingsDialog> {
     Row(children: children),
     const SizedBox(height: 25),
   ]);
+
+  Widget _switchRow(String label, bool value, ValueChanged<bool> onChanged, {Key? key}) => Container(
+    padding: const EdgeInsets.all(12),
+    decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.05), borderRadius: BorderRadius.circular(8)),
+    child: Row(
+      children: [
+        Expanded(child: Text(label, style: const TextStyle(color: Colors.white, fontSize: 14))),
+        Switch(key: key, value: value, onChanged: onChanged, activeThumbColor: Colors.greenAccent),
+      ],
+    ),
+  );
 
   Widget _colon() => const Padding(padding: EdgeInsets.symmetric(horizontal: 4), child: Text(":", style: TextStyle(color: Colors.white54)));
   Widget _buildField(TextEditingController ctrl, String hint) => TextField(controller: ctrl, textAlign: TextAlign.center, style: const TextStyle(color: Colors.white, fontSize: 13), decoration: InputDecoration(hintText: hint, isDense: true, enabledBorder: const UnderlineInputBorder(borderSide: BorderSide(color: Colors.white12))));
