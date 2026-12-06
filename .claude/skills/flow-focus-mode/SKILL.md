@@ -20,6 +20,7 @@ description: Flow 앱의 집중모드(설정 스위치, 끝장 리스트 🎯 �
 - 글은 `focus_mode_steps.dart`의 `focusModeSteps` 13장: X 제목 → 3 → 2 → 1 → Y 제목 → 4 → 3 → 2 → 1 → Z 제목 → 2 → 1 → 0. **X·Y·Z·번호는 화면에 보이지 않는다**(주석에만). 글만 정중앙, 흰 굵은 글 + 기본 색 네온 그림자.
 - 사용자가 준 문장의 오타는 고쳐서 넣었다(사용자 승인): 노세요/노우세요→놓으세요, 풋시압→푸시업, 기지게을→기지개를, 체면→최면, 천천이→천천히. 긴 문장은 `\n`으로 줄을 나눈다.
 - 넘김: 클릭·터치(GestureDetector opaque) / Enter·NumpadEnter. Esc = 끝. 다른 키는 handled로 막아 카운터 단축키가 메인으로 가지 않는다.
+- **키는 `HardwareKeyboard.instance.addHandler`(전역)로 받는다** (v1.11.1, 사용자 지적 "Enter 누르면 마우스처럼 넘어가게"). 원인: `Focus(autofocus:)`는 끝장 리스트 입력칸에 이미 초점이 있으면 초점을 가져오지 않아 Enter가 안 먹었다. initState에서 addHandler + postFrame `requestFocus`(입력칸 커서 빼앗기), dispose에서 removeHandler. 처리기는 항상 true(모든 키를 막음). 테스트: "다른 입력칸에 초점이 있어도 엔터로 넘어간다".
 - 배경: `screenBackground`(0xFF05050A) 위에 `_NeonWavePainter` 물결 4줄(빛 번짐 blur 16 + 가운데 선 2.5), `AnimationController` 6초 반복, `RepaintBoundary`로 글은 다시 그리지 않는다. 글마다 `neonColors`(7색)를 돌아가며 `ColorTween` 0.7초로 색이 바뀐다. 글은 `AnimatedSwitcher` 0.4초.
 - 글자 크기 = 화면 짧은 변 × 0.055 (22~72로 제한), 여백 = 짧은 변 × 0.08 (오토레이아웃).
 
@@ -31,3 +32,13 @@ description: Flow 앱의 집중모드(설정 스위치, 끝장 리스트 🎯 �
 
 - 글을 바꾸려면 `focus_mode_steps.dart`만 고친다(13장 수가 바뀌면 테스트 숫자도).
 - 색·속도·크기는 `FocusModeScreen`의 이름 붙은 상수만 바꾼다.
+
+## 배경 후보 3안 (2026-12-06, 아직 앱에 적용 안 함 — 사용자가 고르면 적용)
+
+- 조사 근거: 파랑 배경 = 차분·접근 동기, 창의 과제 향상(Mehta & Zhu 2009, Science) / 초록 자연 40초 보기 = 주의력 회복(Lee 2015, J. Environ. Psychol., 주의 회복 이론) / 어두운 바탕·낮은 채도·가운데 비네트 = 시선 분산 줄임.
+- Figma 파일 "Flow 집중모드 배경 3안" (https://www.figma.com/design/wbFSsHy1vKx8q7ZYXtjFEP), 프레임 1600×900, 글꼴 Noto Sans KR Bold 64 + 같은 계열 색 글로우(drop shadow 28).
+  - A 깊은 바다: 선형 #0B2147→#071A33→#030B18, 흐린 원(#1E6FB8·#13A3B8·#3A5BD9, blur 160~200), 아래 큰 타원 물결선 3줄(#7FD8FF 10%→5%). 글 #EAF6FF, 글로우 #4FC3F7.
+  - B 새벽 숲: 선형 #0F2A22→#06130E, 위쪽 빛 #D8F5C8 22% blur 180, 언덕 타원 3겹(#1E4D3A·#163E2F·#0E2E22) + 삼각 나무 14개 #0A2219. 글 #F0FAF2, 글로우 #8BE0A4.
+  - C 스포트라이트: #0B0A09 + 가운데 원형 그라데이션 #4A3218→투명, 링 560(#FFB74D 22%)·720(8%), 가장자리 비네트 검정 75%. 글 #FFF4E3, 글로우 #FFB74D. 링은 숨 고르기(천천히 커졌다 작아짐) 애니메이션 후보.
+- 이미지: `docs/focus_backgrounds/A_deep_sea.png`, `B_dawn_forest.png`, `C_spotlight.png` (get_screenshot URL을 curl로 받음).
+- 빠른 방법: Figma 새 파일 → `use_figma` 한 번에 3프레임(가로 auto-layout 래퍼) → 프레임별 `get_screenshot` 3개 병렬 → curl 저장 → Read로 확인. 약 5분.

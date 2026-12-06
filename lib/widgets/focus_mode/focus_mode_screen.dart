@@ -55,7 +55,19 @@ class _FocusModeScreenState extends State<FocusModeScreen>
   int _step = 0;
 
   @override
+  void initState() {
+    super.initState();
+    // 리스트 입력칸 등 다른 곳에 초점이 있어도 Enter·Esc가 먹도록
+    // 초점과 상관없는 전역 키 처리기를 쓴다 (2026-12-06 사용자 지시).
+    HardwareKeyboard.instance.addHandler(_onKey);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _focusNode.requestFocus();
+    });
+  }
+
+  @override
   void dispose() {
+    HardwareKeyboard.instance.removeHandler(_onKey);
     _wave.dispose();
     _focusNode.dispose();
     super.dispose();
@@ -69,20 +81,18 @@ class _FocusModeScreenState extends State<FocusModeScreen>
     setState(() => _step++);
   }
 
-  KeyEventResult _onKey(FocusNode node, KeyEvent event) {
-    if (event is! KeyDownEvent) return KeyEventResult.ignored;
+  /// true = 처리함(다른 곳으로 보내지 않음).
+  bool _onKey(KeyEvent event) {
+    if (event is! KeyDownEvent) return true;
     final key = event.logicalKey;
     if (key == LogicalKeyboardKey.enter ||
         key == LogicalKeyboardKey.numpadEnter) {
-      _next();
-      return KeyEventResult.handled;
-    }
-    if (key == LogicalKeyboardKey.escape) {
+      _next(); // 마우스 클릭과 같은 동작
+    } else if (key == LogicalKeyboardKey.escape) {
       widget.onFinish();
-      return KeyEventResult.handled;
     }
     // 집중모드 중에는 다른 키(카운터 단축키 등)가 메인 화면으로 가지 않게 막는다.
-    return KeyEventResult.handled;
+    return true;
   }
 
   @override
@@ -91,7 +101,6 @@ class _FocusModeScreenState extends State<FocusModeScreen>
     return Focus(
       focusNode: _focusNode,
       autofocus: true,
-      onKeyEvent: _onKey,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: _next,

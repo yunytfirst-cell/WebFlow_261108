@@ -47,6 +47,33 @@ void main() {
     expect(finished, 1);
   });
 
+  testWidgets('다른 입력칸에 초점이 있어도 엔터로 넘어간다 (마우스 클릭과 같음)', (tester) async {
+    final field = FocusNode();
+    addTearDown(field.dispose);
+    Widget app(bool show) => MaterialApp(
+          home: Scaffold(
+            body: Stack(children: [
+              TextField(focusNode: field),
+              if (show) Positioned.fill(child: FocusModeScreen(onFinish: () {})),
+            ]),
+          ),
+        );
+    await tester.pumpWidget(app(false));
+    field.requestFocus();
+    await tester.pump();
+    expect(field.hasFocus, isTrue);
+
+    await tester.pumpWidget(app(true));
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text(focusModeSteps[1]), findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.numpadEnter);
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text(focusModeSteps[2]), findsOneWidget);
+    expect(field.hasFocus, isFalse);
+  });
+
   testWidgets('Esc를 누르면 중간에 끝난다', (tester) async {
     var finished = 0;
     await tester.pumpWidget(screen(() => finished++));
