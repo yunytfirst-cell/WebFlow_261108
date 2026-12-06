@@ -3,6 +3,7 @@
 사용법 (프로젝트 루트에서):
     python tools/build_exe.py              # 빌드 + 폴더형 + 단일 exe
     python tools/build_exe.py --skip-build # 이미 빌드된 결과로 패키징만
+    python tools/build_exe.py --install    # + 내 문서/FlowApp/Flow.exe 복사, 바탕화면 'Flow' 바로가기
 
 결과:
     dist/Flow/flow.exe  폴더형 (dll, data 폴더와 함께 실행)
@@ -226,9 +227,50 @@ def pack_single_exe():
         sys.exit('단일 exe 만들기 실패')
 
 
+INSTALL_DIR_NAME = 'FlowApp'
+SHORTCUT_NAME = 'Flow.lnk'
+
+
+def known_folder(name):
+    """윈도우 실제 폴더 경로 (OneDrive로 옮겨진 문서·바탕화면도 맞게 찾는다)."""
+    return subprocess.run(
+        ['powershell', '-NoProfile', '-Command',
+         f"[Environment]::GetFolderPath('{name}')"],
+        capture_output=True, text=True, check=True).stdout.strip()
+
+
+def install_with_shortcut():
+    """고정 위치(내 문서/FlowApp/Flow.exe)에 최신본을 두고 바탕화면 바로가기가 그걸 가리키게 한다.
+    다음 빌드 때도 같은 파일만 바꾸므로 바로가기는 그대로 최신 버전을 연다 (2026-12-06 사용자 선택)."""
+    target_dir = os.path.join(known_folder('MyDocuments'), INSTALL_DIR_NAME)
+    target = os.path.join(target_dir, 'Flow.exe')
+    os.makedirs(target_dir, exist_ok=True)
+    # 설치본이 실행 중이면 덮어쓸 수 없으니 그 경로의 프로세스만 닫는다.
+    subprocess.run(
+        ['powershell', '-NoProfile', '-Command',
+         "Get-Process flow -ErrorAction SilentlyContinue | "
+         f"Where-Object {{ $_.Path -eq '{target}' }} | Stop-Process -Force"],
+        capture_output=True)
+    shutil.copy2(OUT_EXE, target)
+    link = os.path.join(known_folder('Desktop'), SHORTCUT_NAME)
+    ps = (
+        f"$s=(New-Object -ComObject WScript.Shell).CreateShortcut('{link}');"
+        f"$s.TargetPath='{target}';"
+        f"$s.WorkingDirectory='{target_dir}';"
+        f"$s.IconLocation='{target},0';"
+        "$s.Description='Flow';"
+        "$s.Save()"
+    )
+    subprocess.run(['powershell', '-NoProfile', '-Command', ps], check=True)
+    print(f'  설치본: {target}')
+    print(f'  바로가기: {link}')
+
+
 def main():
     parser = argparse.ArgumentParser(description='Flow 윈도우 실행파일 만들기')
     parser.add_argument('--skip-build', action='store_true', help='flutter 빌드를 건너뜀')
+    parser.add_argument('--install', action='store_true',
+                        help='내 문서/FlowApp/Flow.exe로 복사하고 바탕화면 바로가기 만들기')
     args = parser.parse_args()
 
     if not args.skip_build:
@@ -239,6 +281,8 @@ def main():
 
     size_mb = os.path.getsize(OUT_EXE) / (1024 * 1024)
     print(f'\n완료\n  폴더형: {os.path.join(APP_DIR, "flow.exe")}\n  단일 exe: {OUT_EXE} ({size_mb:.1f} MB)')
+    if args.install:
+        install_with_shortcut()
 
 
 if __name__ == '__main__':
