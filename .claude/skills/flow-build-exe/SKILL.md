@@ -10,12 +10,22 @@ description: Flow 앱의 윈도우 실행파일(exe)을 만들거나, 빌드·�
 ```
 python tools/build_exe.py              # 빌드 + 폴더형 + 단일 exe (약 20초)
 python tools/build_exe.py --skip-build # 이미 빌드된 결과로 묶기만
+python tools/build_exe.py --install    # + 내 문서/FlowApp/Flow.exe 복사 + 바탕화면 'Flow' 바로가기
 ```
 사용자는 `tools\build_exe.bat`을 더블클릭해도 된다. 새로 스크립트를 짜거나 예전 `.evb`를 손으로 고치지 않는다.
 
 - **bat 파일 규칙** (2026-11-26 사용자 지적: 더블클릭하자 `'��릭' is not recognized` 오류): 원인은 bat의 한국어 주석이 UTF-8 + LF 줄끝이라 cmd(CP949로 읽음)가 줄을 잘못 나눠 주석 일부를 명령으로 실행한 것. **bat은 ASCII만, CRLF 줄끝**으로 쓴다. `.gitattributes`에 `*.bat text eol=crlf`. 한국어 설명은 py 파일에 둔다.
 - **빌드 전 실행 중인 개발용 앱 닫기** (같은 날 지적: `LNK1104: cannot open file ...Release\flow.exe`): 원인은 작업 끝마다 run_app.py로 띄운 `build\...\Release\flow.exe`가 떠 있어 링커가 exe를 덮어쓰지 못한 것. `run_flutter_build()`가 `run_app.close_running()`을 불러 build 폴더 flow.exe만 닫는다(dist\Flow.exe는 그대로). 첫 빌드가 실패하면 **한 번 자동으로 다시** 빌드한다(C1083·잠금 해제 지연, flow-run-app과 같은 현상).
 - 검사: 개발용 앱을 띄운 상태에서 `cmd //c "tools\\build_exe.bat < nul"` → `> 실행 중이던 Flow 종료`, 빌드·묶기 성공, 빈 폴더로 복사한 dist\Flow.exe 창 제목 `Flow v1.7.3` (2026-11-26).
+
+## 바탕화면 바로가기 (`--install`, 2026-12-06 요청 "실행파일 만들고 바로가기 아이콘 바탕화면에 넣기")
+
+- 사용자 선택: 바로가기는 **고정 위치 최신본**을 가리킨다. `dist/Flow.exe` → `GetFolderPath('MyDocuments')/FlowApp/Flow.exe`(지금 `C:/Users/yunyt/OneDrive/문서/FlowApp/Flow.exe`)로 복사하고, 바탕화면(`GetFolderPath('Desktop')` = OneDrive/Desktop)에 `Flow.lnk`(대상·작업 폴더·아이콘 = 설치본 exe)를 만든다. 다음 빌드에서 `--install`하면 같은 파일만 바뀌어 **바로가기를 다시 만들 필요가 없다**. `dist/Flow.exe`를 직접 가리키지 않는 이유: 앱이 켜져 있으면 다음 빌드가 막힌다.
+- 설치본이 실행 중이면 그 경로의 프로세스만 닫고 덮어쓴다(개발용 build 앱·바탕화면 옛 exe는 건드리지 않음).
+- 문서·바탕화면이 OneDrive로 옮겨져 있으므로 경로를 하드코딩하지 말고 `known_folder()`(PowerShell GetFolderPath)를 쓴다.
+- 확인: `(New-Object -ComObject WScript.Shell).CreateShortcut(<lnk>).TargetPath`가 설치본, 설치본 FileVersion = pubspec 버전, `Start-Process <lnk>` → 창 제목 `Flow vX.Y.Z`.
+- 실수 기록(2026-12-06, 두 번 반복): 파이썬 heredoc 문자열 치환으로 역슬래시(`\F`, `\U`)가 든 글을 넣다 SyntaxError/치환 불일치로 실패. 앞 명령 실패를 `;`로 넘겨 skill 기록 없이 커밋까지 됨 → **역슬래시가 든 코드·문서 수정은 Edit 도구로 하고, 기록 → 커밋은 `&&`로 잇는다.**
+- 버전: tools만 바뀌고 앱 코드(lib) 변경이 없으면 버전을 올리지 않는다.
 
 ## 결과물
 
@@ -88,6 +98,7 @@ host=github.com
 - 빌드 기록: v1.8.0+45 → `--skip-build`(Release 18:30:33 > 코드 커밋 18:29:06), `dist\Flow.exe` 16.6MB(17,362,432 bytes) → `C:\Users\yunyt\OneDrive\Desktop\Flow-v1.8.0.exe`, 파일 버전 1.8.0+45, 바탕화면 exe 창 제목 `Flow v1.8.0` 확인 (2026-11-29, 요청 "릴리즈 파일 만들고 버전 표기, 바탕화면에 복사본 저장" — "버전 표기" = 복사본 파일 이름 `Flow-vX.Y.Z.exe` + 파일 속성 버전·창 제목 확인. 바탕화면에 사용자가 둔 `Flow_20261128.exe`(v1.7.8)가 떠 있었지만 건드리지 않음).
 - 빌드 기록: v1.10.0+49 → 전체 빌드, `dist\Flow.exe` 16.6MB(17,362,432 bytes, 파일 31개) → `C:\Users\yunyt\OneDrive\Desktop\Flow-v1.10.0.exe`(SHA-256 같음), 파일 버전 1.10.0+49, 바탕화면 exe 창 제목 `Flow v1.10.0` 확인 (2026-11-30, 요청 "실행파일 릴리스 파일을 만들고 복사본을 바탕 화면에 추가" = dist\Flow.exe + 바탕화면 복사). 크기가 v1.8.0과 똑같아도 이상이 아니다 — 새 빌드인지는 크기가 아니라 파일 버전·창 제목으로 본다.
 - 빌드 기록: v1.10.1+50 → `--skip-build`(Release app.so 18:31:34 > 코드 커밋 18:30:59), `dist/Flow.exe` 16.6MB(17,366,528 bytes, 파일 31개) → `C:/Users/yunyt/OneDrive/Desktop/Flow-v1.10.1.exe`(SHA-256 같음), 파일 버전 1.10.1+50, 바탕화면 exe 창 제목 `Flow v1.10.1` 확인 (2026-11-30, 요청 "릴리즈 파일 만들고 바탕화면에 복사본 추가").
+- 빌드 기록: v1.13.0+54 → `--skip-build --install`(Release app.so 21:45:00 > 코드 커밋 21:44:30), `dist/Flow.exe` 16.6MB(17,374,720 bytes) → `C:/Users/yunyt/OneDrive/문서/FlowApp/Flow.exe` + 바탕화면 `Flow.lnk`, 파일 버전 1.13.0+54, 바로가기로 실행해 창 제목 `Flow v1.13.0` 확인 (2026-12-06).
 - 빠른 방법(2026-11-25): `build/windows/x64/runner/Release/flow.exe` 시각이 마지막 앱 코드 커밋(`git log -1 --format=%cd -- lib pubspec.yaml windows assets`)보다 나중이면 `--skip-build`로 묶기만 한다(작업 끝마다 run_app.py가 이미 릴리스 빌드함). 아니면 그냥 `python tools/build_exe.py`.
 - 사용자는 "실행파일들것"처럼 줄여·오타로 요청하기도 한다 → "실행파일 만들 것"으로 보고 묻지 않고 이 절차를 실행한다.
 - 버전 확인은 `$v=(Get-Item dist\Flow.exe).VersionInfo; "$($v.FileVersion)"`처럼 문자열로 찍는다(`Select` 표 출력은 줄이 잘려 `1`만 보일 때가 있었음).
