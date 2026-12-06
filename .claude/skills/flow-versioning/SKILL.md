@@ -74,3 +74,8 @@ v1.0.x~v1.1.0의 pubspec은 실제로는 `1.0.0+1`이었다(그때는 버전을 
   ```
   조상이 아니면(main에 다른 커밋이 있으면) 멈추고 사용자에게 알린다(force push 금지).
 - 2026-11-25: main을 v1.0.0(444e6ef) → v1.6.4(53eb7cb)로 올렸다. 작업은 계속 `feature/sidebar-resize`에서 하고, 사용자가 다시 말하면 같은 방법으로 main을 올린다.
+
+## 실수 기록: appBuild 빠뜨림 (2026-12-06, v1.11.1)
+
+- v1.11.1에서 pubspec `+52`로 올리면서 `lib/app_version.dart`의 `appBuild`(51)를 안 올렸고, 테스트를 **버전 올리기 전에** 돌려서 놓친 채 커밋됐다. 다음 작업(v1.12.0)에서 `app_version_test`가 실패해 발견.
+- 규칙: 버전은 **세 곳**(pubspec `X.Y.Z+N`, `appVersion`, `appBuild`)을 함께 바꾸고, **버전을 올린 뒤에** `flutter test test/app_version_test.dart`(또는 전체 테스트)를 돌린 다음 커밋한다.

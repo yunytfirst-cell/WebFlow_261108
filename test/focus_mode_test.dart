@@ -81,9 +81,13 @@ void main() {
     expect(finished, 1);
   });
 
-  test('글마다 네온 기본 색이 바뀐다', () {
+  test('글마다 글 빛 색이 바뀌고, 모두 파랑 계열이다 (깊은 바다 A안)', () {
     for (var i = 0; i < focusModeSteps.length - 1; i++) {
       expect(FocusModeScreen.colorFor(i), isNot(FocusModeScreen.colorFor(i + 1)));
+    }
+    for (final c in FocusModeScreen.glowColors) {
+      final hue = HSVColor.fromColor(c).hue;
+      expect(hue, inInclusiveRange(180, 240), reason: '$c');
     }
   });
 
