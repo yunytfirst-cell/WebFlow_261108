@@ -21,7 +21,8 @@ description: Flow 앱의 집중모드(설정 스위치, 끝장 리스트 🎯 �
 - 사용자가 준 문장의 오타는 고쳐서 넣었다(사용자 승인): 노세요/노우세요→놓으세요, 풋시압→푸시업, 기지게을→기지개를, 체면→최면, 천천이→천천히. 긴 문장은 `\n`으로 줄을 나눈다.
 - 넘김: 클릭·터치(GestureDetector opaque) / Enter·NumpadEnter. Esc = 끝. 다른 키는 handled로 막아 카운터 단축키가 메인으로 가지 않는다.
 - **키는 `HardwareKeyboard.instance.addHandler`(전역)로 받는다** (v1.11.1, 사용자 지적 "Enter 누르면 마우스처럼 넘어가게"). 원인: `Focus(autofocus:)`는 끝장 리스트 입력칸에 이미 초점이 있으면 초점을 가져오지 않아 Enter가 안 먹었다. initState에서 addHandler + postFrame `requestFocus`(입력칸 커서 빼앗기), dispose에서 removeHandler. 처리기는 항상 true(모든 키를 막음). 테스트: "다른 입력칸에 초점이 있어도 엔터로 넘어간다".
-- 배경 (v1.12.0, 사용자가 Figma A안 '깊은 바다' 선택): `_DeepSeaPainter` 하나가 모두 그린다 — `seaGradient` 세로 그라데이션(#0B2147→#071A33@0.55→#030B18) + 흐린 빛 3개(`blobs`: 화면 비율 위치·크기, blur = 짧은 변×0.09, 떠다님 ±짧은 변×0.04) + 가운데 글 빛 색 원(12%) + 아래 큰 타원 물결선 3줄(#7FD8FF 10%→5%, 위아래 ±1.2%). `AnimationController` **12초** 반복(아주 느리게 — 사용자 선택), `RepaintBoundary`로 글은 다시 그리지 않는다. 글 #EAF6FF(`textColor`), 글 빛은 `glowColors`(파랑 계열 7색, 색상각 180~240° — 사용자 선택 '파랑 계열 안에서 바뀌기')를 돌아가며 `ColorTween` 0.7초. 글은 `AnimatedSwitcher` 0.4초. 예전 7색 네온 물결(`_NeonWavePainter`)은 없앴다.
+- 배경 (v1.12.0 Figma A안 '깊은 바다' → v1.13.0 사용자 지시 "물결 무늬 추가, 더 빠르게, 클릭할 때마다 컬러 변경"): `_DeepSeaPainter`가 모두 그린다 — 테마 그라데이션(stops 0/0.55/1) + 흐린 빛 3개(`blobs` 화면 비율 위치·크기·불투명도, blur = 짧은 변×0.09, 떠다님 ±짧은 변×0.05) + 가운데 글 빛 원(12%) + **사인 물결 무늬 5줄**(`_paintWaves`: 높이 18%부터 16% 간격, 진폭 3.5%, 빛 번짐 폭 10·blur 12·14% + 가는 선 1.5·30%, 줄마다 방향 엇갈림) + 아래 큰 타원 물결선 3줄(14%→8%). `AnimationController` **6초** 반복(사용자 선택), `RepaintBoundary`로 글은 다시 그리지 않는다.
+- 색: `focus_sea_theme.dart`의 `SeaTheme`(gradient 3, blobs 3, glow, line) 목록 `seaThemes` 7개 — 바다 파랑(A안 원래 색) → 청록 → 보라 → 남색 밤 → 에메랄드 → 자홍 → 노을 주황. **클릭·Enter로 넘길 때마다 배경 전체 테마가 바뀐다**(사용자 선택 '배경 전체 테마 색 변경'). `TweenAnimationBuilder<SeaTheme>` + `SeaThemeTween`(SeaTheme.lerp)으로 0.7초 부드럽게. 바탕 그라데이션 색은 모두 밝기(luminance) 0.05 미만(테스트). 글 #EAF6FF(`textColor`), 글 빛 = 테마 glow. 글은 `AnimatedSwitcher` 0.4초. `themeFor(step)`, `colorFor(step)` = 테마 glow.
 - 글자 크기 = 화면 짧은 변 × 0.055 (22~72로 제한), 여백 = 짧은 변 × 0.08 (오토레이아웃).
 
 ## 테스트
@@ -31,9 +32,9 @@ description: Flow 앱의 집중모드(설정 스위치, 끝장 리스트 🎯 �
 ## 고칠 때
 
 - 글을 바꾸려면 `focus_mode_steps.dart`만 고친다(13장 수가 바뀌면 테스트 숫자도).
-- 색·속도·크기는 `FocusModeScreen`의 이름 붙은 상수만 바꾼다.
+- 속도·크기는 `FocusModeScreen`, 물결·빛 모양은 `_DeepSeaPainter`의 이름 붙은 상수만, 색은 `focus_sea_theme.dart`의 `seaThemes`만 바꾼다(테마를 더해도 gradient 3·blobs 3개를 지킨다).
 
-## 배경 후보 3안 (2026-12-06 — A안 적용됨 v1.12.0, B·C는 후보로 남김)
+## 배경 후보 3안 (2026-12-06 — A안 적용됨 v1.12.0, v1.13.0에서 물결·테마 색 추가. B·C는 후보로 남김)
 
 - 조사 근거: 파랑 배경 = 차분·접근 동기, 창의 과제 향상(Mehta & Zhu 2009, Science) / 초록 자연 40초 보기 = 주의력 회복(Lee 2015, J. Environ. Psychol., 주의 회복 이론) / 어두운 바탕·낮은 채도·가운데 비네트 = 시선 분산 줄임.
 - Figma 파일 "Flow 집중모드 배경 3안" (https://www.figma.com/design/wbFSsHy1vKx8q7ZYXtjFEP), 프레임 1600×900, 글꼴 Noto Sans KR Bold 64 + 같은 계열 색 글로우(drop shadow 28).

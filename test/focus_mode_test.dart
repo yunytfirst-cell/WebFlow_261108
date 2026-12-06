@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flow/services/focus_mode_settings.dart';
 import 'package:flow/widgets/focus_mode/focus_mode_screen.dart';
 import 'package:flow/widgets/focus_mode/focus_mode_steps.dart';
+import 'package:flow/widgets/focus_mode/focus_sea_theme.dart';
 import 'package:flow/widgets/settings_dialog.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -81,14 +82,19 @@ void main() {
     expect(finished, 1);
   });
 
-  test('글마다 글 빛 색이 바뀌고, 모두 파랑 계열이다 (깊은 바다 A안)', () {
+  test('넘길 때마다 배경 테마 색이 바뀌고, 바탕은 모두 어둡다', () {
     for (var i = 0; i < focusModeSteps.length - 1; i++) {
+      expect(FocusModeScreen.themeFor(i), isNot(FocusModeScreen.themeFor(i + 1)));
       expect(FocusModeScreen.colorFor(i), isNot(FocusModeScreen.colorFor(i + 1)));
     }
-    for (final c in FocusModeScreen.glowColors) {
-      final hue = HSVColor.fromColor(c).hue;
-      expect(hue, inInclusiveRange(180, 240), reason: '$c');
+    for (final t in seaThemes) {
+      expect(t.gradient.length, FocusModeScreen.seaGradientStops.length);
+      expect(t.blobs.length, 3);
+      for (final c in t.gradient) {
+        expect(c.computeLuminance(), lessThan(0.05), reason: '$c');
+      }
     }
+    expect(FocusModeScreen.waveCycle, const Duration(seconds: 6));
   });
 
   testWidgets('오토레이아웃: 창 크기·글자 크기가 바뀌어도 넘치지 않는다', (tester) async {
