@@ -4,6 +4,7 @@ import 'package:flow/models/display_mode.dart';
 import 'package:flow/services/trip_background_settings.dart';
 import 'package:flow/widgets/modes/trip_mode_view.dart';
 import 'package:flow/widgets/modes/trip_window.dart';
+import 'package:flow/widgets/clay_button.dart';
 import 'package:flow/widgets/scaled_area.dart';
 import 'package:flow/widgets/set_group.dart';
 import 'package:flow/widgets/settings_dialog.dart';
@@ -69,6 +70,20 @@ void main() {
     expect(rect.width, closeTo(40, 0.01));
     await tester.tapAt(rect.center);
     expect(tapped, 1);
+  });
+
+  testWidgets('버튼은 반투명 유리 효과(위가 밝은 그라데이션·흰 테두리·그림자)', (tester) async {
+    await tester.pumpWidget(const MaterialApp(
+      home: Center(
+        child: ClayButton(icon: Icons.add, baseColor: Color(0xFF151A22), isCircle: true),
+      ),
+    ));
+    final box = tester.widget<AnimatedContainer>(find.byType(AnimatedContainer));
+    final deco = box.decoration! as BoxDecoration;
+    final g = deco.gradient! as LinearGradient;
+    expect(g.colors.first.computeLuminance(), greaterThan(g.colors.last.computeLuminance()));
+    expect(deco.border, isNotNull);
+    expect(deco.boxShadow, isNotEmpty);
   });
 
   test('하단 버튼은 예전의 1/2', () {
