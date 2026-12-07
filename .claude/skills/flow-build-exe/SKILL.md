@@ -26,6 +26,7 @@ python tools/build_exe.py --install    # + 내 문서/FlowApp/Flow.exe 복사 + 
 - 확인: `(New-Object -ComObject WScript.Shell).CreateShortcut(<lnk>).TargetPath`가 설치본, 설치본 FileVersion = pubspec 버전, `Start-Process <lnk>` → 창 제목 `Flow vX.Y.Z`.
 - 실수 기록(2026-12-06, 두 번 반복): 파이썬 heredoc 문자열 치환으로 역슬래시(`\F`, `\U`)가 든 글을 넣다 SyntaxError/치환 불일치로 실패. 앞 명령 실패를 `;`로 넘겨 skill 기록 없이 커밋까지 됨 → **역슬래시가 든 코드·문서 수정은 Edit 도구로 하고, 기록 → 커밋은 `&&`로 잇는다.**
 - 버전: tools만 바뀌고 앱 코드(lib) 변경이 없으면 버전을 올리지 않는다.
+- **"기존 바로가기 제거하고 업데이트된 아이콘 추가"** (2026-12-07, v1.14.10): 바탕화면에서 Flow를 가리키는 lnk를 먼저 찾아(이름·대상에 flow — 다른 파일 바로가기는 제외) 사용자에게 지울 대상을 보여 확인받는다(파일 삭제) → `python tools/build_exe.py` → `Remove-Item <Desktop>\Flow.lnk` → `python tools/build_exe.py --skip-build --install`(새 lnk) → `ie4uinit.exe -show`(아이콘 캐시) → lnk 대상·설치본 FileVersion 확인. 빌드 두 번 대신 `--install` 한 번이면 빌드+설치가 같이 된다(더 빠름: 지우기 → `--install`).
 
 ## 결과물
 
