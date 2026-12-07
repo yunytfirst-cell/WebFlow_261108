@@ -85,7 +85,9 @@ class SetGroup extends StatelessWidget {
                 isRunning: isRunning,
                 size: playSize, // 메인 버튼 (물 차오르기)
                 onPressed: onToggle,
-                baseColor: isRunning ? theme.accentColor.withAlpha(90) : theme.primaryColor.withAlpha(90),
+                // v1.14.9 사용자 지시: 재생 중에도 원 안 배경은 그대로, 물 색만 차오른다
+                // (예전엔 재생 중 accentColor로 바꿨다 — 쓰지 않는다)
+                baseColor: theme.primaryColor.withAlpha(90),
                 iconColor: theme.textColor,
                 tooltip: isRunning ? "일시정지" : "시작",
               ),

@@ -59,4 +59,12 @@ void main() {
     final trip = tester.widget<WaterFillButton>(find.byType(WaterFillButton)).size;
     expect(trip, closeTo(normal * 1.5, 0.001));
   });
+
+  testWidgets('재생 중에도 원 안 배경색은 멈춤 때와 같다', (tester) async {
+    await pumpGroup(tester, running: false);
+    final stopped = tester.widget<WaterFillButton>(find.byType(WaterFillButton)).baseColor;
+    await pumpGroup(tester, running: true);
+    final running = tester.widget<WaterFillButton>(find.byType(WaterFillButton)).baseColor;
+    expect(running, stopped);
+  });
 }

@@ -69,6 +69,7 @@ main.dart에서 trip은 `switch` 앞에서 `TripModeView`로 먼저 돌려준다
 - **재생 버튼 = 예전 유리 버튼 + 물 채우기만 (v1.14.8, 모든 모드)**: SetGroup 가운데 버튼은 `WaterFillButton`(lib/widgets/water_fill_button.dart, StatelessWidget)이다.
   - 구조: Stack[ 예전 `ClayButton`(아이콘 없이, 색·유리 효과·누름 그대로) → IgnorePointer(테두리 1px 안쪽 ClipOval > 아래 정렬 FractionallySizedBox(heightFactor = progress), 물 색 알파 0.85 + 흰 수면선) → IgnorePointer(예전 아이콘 play_circle/pause_circle, theme.textColor, 지름×0.45) ].
   - main.dart가 `progress = (_maxSeconds - 남은 초) / _maxSeconds`(0~1)를 SetGroup에 넘긴다. 시작 전·리셋 = 0(물 없음), 일시정지 = 그 높이 유지, 끝 = 가득.
+  - **원 안 배경색은 재생 중에도 바꾸지 않는다** = 항상 `theme.primaryColor.withAlpha(90)`. 바뀌는 건 차오르는 물 색과 ▶/⏸ 아이콘뿐(v1.14.9 사용자 지적 "왜 원 안 컬러를 수정했지?"). 원인: 예전 SetGroup의 `isRunning ? accentColor : primaryColor`를 "전의 버튼 복원"으로 그대로 옮겼다. **예전 코드를 되살릴 때 새 기능과 겹치는 옛 동작(재생 중 색 바꾸기 등)은 빼야 하는지 먼저 따진다.**
   - 색 `WaterFillButton.colorAt(p)` = 초록 #22C55E → 노랑 #EAB308 → 빨강 #EF4444.
   - **바깥 원형 진행 링(시계 카운터)·기포는 넣지 않는다** (v1.14.7 C안에 있던 것, v1.14.8 사용자 지시 "외곽 원형 시계 카운터 제외, 링 디자인도 제거해서 전의 버튼으로 복원하고 채우는 것만"). 애니메이션 컨트롤러 없음.
   - **Trip 모드만 재생 버튼 1.5배**: `SetGroup.playScale`에 `SetGroup.tripPlayScale = 1.5`(다른 모드 1). 컨테이너 높이가 재생 버튼보다 작으면 버튼 크기로 늘린다(FittedBox로 줄어들지 않게). 리셋·사운드는 그대로.
@@ -88,4 +89,5 @@ main.dart에서 trip은 `switch` 앞에서 `TripModeView`로 먼저 돌려준다
 - 2026-12-07 (7차): "사각형 모서리 라운드 그라데이션, trip을 모드 1번으로" + 질문 답 "Trip으로 시작" → v1.14.6.
 - 2026-12-07 (8차, 사용자가 재생 버튼 안에 빨간 가로줄 그림): "trip에서 플레이를 누르면 설정 시간 카운터 시작, 플레이 버튼이 물이 차오르듯 색이 바뀌며 차오름, 시안 3개" → 움직이는 시안 페이지(A 물결/B 노을/C 빛 링+기포). 이어서 "C안 적용, 아이콘 1.5배" + 질문 답 "Trip 재생 버튼만 1.5배, C안은 모든 모드, 캡처 확인 생략" → v1.14.7.
 - 2026-12-07 (9차): "플레이 버튼 외곽 원형 시계 카운터 제외" + 질문 답 "링 디자인도 제거해서 전의 버튼으로 복원하고 채우는 것만 적용" → v1.14.8 (기포도 뺌).
+- 2026-12-07 (10차): "플레이 시 원 안 배경 컬러는 그대로, 채우는 컬러만 차오르는 구조인데 왜 원 안 컬러를 수정했지?" → 재생 중 accentColor 전환 제거 → v1.14.9.
 - 첨부 이미지는 첫 메시지에 안 붙고 다음 메시지로 올 수 있다. 없으면 먼저 말하고, 오면 그 모양에 맞춘다.
