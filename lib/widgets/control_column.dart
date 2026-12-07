@@ -41,6 +41,20 @@ class ControlColumn extends StatefulWidget {
   /// 열 폭 = 버튼 지름 × 이 값. v1.16.1부터 모든 버튼이 같은 원형이라 지름과 같다.
   static const double widthRatio = 1.0;
 
+  /// 펼칠 때 아이콘이 차례로 나오는 간격(초)과 하나가 나타나는 시간(초).
+  /// v1.16.4 사용자 지시 "밑에서부터 일정 시간을 가지고 차례대로 부드럽게 수직으로 밑에서 위로 펼쳐라"
+  /// + 선택 "하나당 0.06초 간격".
+  static const double staggerSeconds = 0.06;
+  static const double itemSeconds = 0.25;
+
+  /// 나타날 때 아래에서 올라오는 거리 (버튼 지름 대비)
+  static const double riseRatio = 0.6;
+
+  /// 아이콘 7개가 모두 나오는 데 걸리는 시간
+  static Duration get unfoldDuration => Duration(
+    milliseconds: ((staggerSeconds * 6 + itemSeconds) * 1000).round(),
+  );
+
   /// 화면 왼쪽·위 여백 (버튼 지름 대비)
   static const double edgeGapRatio = 0.3;
 
@@ -61,19 +75,59 @@ class ControlColumn extends StatefulWidget {
   State<ControlColumn> createState() => _ControlColumnState();
 }
 
-class _ControlColumnState extends State<ControlColumn> {
+class _ControlColumnState extends State<ControlColumn>
+    with SingleTickerProviderStateMixin {
   // 2026-11-24 사용자 지시: − 버튼으로 나머지 아이콘을 접고 펼친다 (앱 실행 중에만 기억).
   // 접어도 버튼 자리는 그대로 둬서 − 버튼 위치가 바뀌지 않는다.
   // v1.16.3 사용자 지시 "접기 버튼 밑으로 이동"(선택: 화면 맨 아래 왼쪽): − 버튼은 열 맨 아래.
+  // v1.16.4: 아이콘 7개는 접기 버튼 바로 위(아래쪽)에 모여 있고, 펼칠 때 접기 바로 위(설정)부터
+  // 0.06초씩 차례로 아래→위로 올라오며 나타난다. 접을 때는 반대로(맨 위 Daily부터) 사라진다.
+  // 접어도 자리는 그대로라 접기 버튼 위치가 바뀌지 않는다.
   bool _expanded = true;
-
-  Widget _keep(Widget child) => Visibility(
-    visible: _expanded,
-    maintainSize: true,
-    maintainAnimation: true,
-    maintainState: true,
-    child: child,
+  late final AnimationController _unfold = AnimationController(
+    vsync: this,
+    duration: ControlColumn.unfoldDuration,
+    value: 1,
   );
+
+  @override
+  void dispose() {
+    _unfold.dispose();
+    super.dispose();
+  }
+
+  void _toggle() {
+    setState(() => _expanded = !_expanded);
+    _expanded ? _unfold.forward() : _unfold.reverse();
+  }
+
+  /// 아래에서 [fromBottom]번째(0 = 설정) 아이콘의 펼침 애니메이션.
+  Widget _unfoldItem(int fromBottom, Widget child) {
+    final total = ControlColumn.staggerSeconds * 6 + ControlColumn.itemSeconds;
+    final start = ControlColumn.staggerSeconds * fromBottom / total;
+    final end = start + ControlColumn.itemSeconds / total;
+    final anim = CurvedAnimation(
+      parent: _unfold,
+      curve: Interval(start, end, curve: Curves.easeOutCubic),
+    );
+    return IgnorePointer(
+      ignoring: !_expanded,
+      child: AnimatedBuilder(
+        animation: anim,
+        child: child,
+        builder: (context, child) => Opacity(
+          opacity: anim.value,
+          child: Transform.translate(
+            offset: Offset(
+              0,
+              (1 - anim.value) * widget.iconSize * ControlColumn.riseRatio,
+            ),
+            child: child,
+          ),
+        ),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -101,7 +155,7 @@ class _ControlColumnState extends State<ControlColumn> {
     final column = Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        for (final w in [
+        for (final (i, w) in [
           button(
             Icons.calendar_today_rounded,
             widget.onDailyPressed,
@@ -147,19 +201,20 @@ class _ControlColumnState extends State<ControlColumn> {
             "설정",
             t.accentColor,
           ),
-        ])
-          _keep(w),
+        ].indexed)
+          // 짝수 자리 = 버튼(0,2,…,12), 홀수 = 간격. 아래에서 몇 번째인지로 시작 시점을 정한다.
+          i.isEven ? _unfoldItem(6 - i ~/ 2, w) : w,
       ],
     );
 
     final toggle = button(
       _expanded ? Icons.remove : Icons.add,
-      () => setState(() => _expanded = !_expanded),
+      _toggle,
       _expanded ? "컨트롤 접기" : "컨트롤 펼치기",
       t.primaryColor,
     );
 
-    // 위: 아이콘 7개(창이 낮으면 줄어듦) · 아래 끝: 접기 버튼
+    // 아이콘 7개는 아래쪽(접기 버튼 바로 위)에 모은다(창이 낮으면 줄어듦) · 맨 아래: 접기 버튼
     return Padding(
       padding: EdgeInsets.fromLTRB(edge, edge, edge, edge),
       child: SizedBox(
@@ -169,7 +224,7 @@ class _ControlColumnState extends State<ControlColumn> {
             Expanded(
               child: FittedBox(
                 fit: BoxFit.scaleDown,
-                alignment: Alignment.topCenter,
+                alignment: Alignment.bottomCenter,
                 child: SizedBox(width: colWidth, child: column),
               ),
             ),

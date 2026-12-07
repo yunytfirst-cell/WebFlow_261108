@@ -93,6 +93,62 @@ void main() {
     expect(tester.getRect(find.byTooltip('컨트롤 접기')), toggleRect);
   });
 
+  // v1.16.4 사용자 지시: 아이콘은 접기 버튼 바로 위에 모이고, 펼칠 때 아래(설정)부터 차례로 올라오며 나타난다
+  testWidgets('펼칠 때 아래에서 위로 차례대로 부드럽게 나타난다', (tester) async {
+    tester.view.physicalSize = const Size(1280, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Align(
+            alignment: Alignment.topLeft,
+            child: ControlColumn(
+              iconSize: ControlColumn.iconSizeFor(const Size(1280, 800)),
+              onToggleDisplayMode: () {},
+              currentModeName: 'trip',
+              theme: AppThemeData.getTheme(AppThemeMode.values.first),
+            ),
+          ),
+        ),
+      ),
+    );
+    double opacityOf(String tip) => tester
+        .widget<Opacity>(find.ancestor(of: find.byTooltip(tip), matching: find.byType(Opacity)).first)
+        .opacity;
+    // 아이콘 묶음은 접기 버튼 바로 위 (설정 아래 끝 ~ 접기 위 끝 = 간격 하나)
+    final gap = ControlColumn.iconSizeFor(const Size(1280, 800)) * ControlColumn.gapRatio;
+    expect(
+      tester.getRect(find.byTooltip('컨트롤 접기')).top - tester.getRect(find.byTooltip('설정')).bottom,
+      moreOrLessEquals(gap, epsilon: 1),
+    );
+    await tester.tap(find.byTooltip('컨트롤 접기'));
+    await tester.pumpAndSettle();
+    expect(opacityOf('설정'), 0);
+    expect(opacityOf('Daily 스케줄'), 0);
+
+    await tester.tap(find.byTooltip('컨트롤 펼치기'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 150));
+    // 중간: 아래(설정)가 먼저, 위(Daily)는 아직
+    expect(opacityOf('설정'), greaterThan(opacityOf('끝장 리스트')));
+    expect(opacityOf('끝장 리스트'), greaterThan(opacityOf('Daily 스케줄')));
+    expect(opacityOf('Daily 스케줄'), 0);
+    // 올라오는 중이라 설정 아이콘이 제자리보다 아래에 있다
+    await tester.pumpAndSettle();
+    expect(opacityOf('Daily 스케줄'), 1);
+    expect(opacityOf('설정'), 1);
+    expect(ControlColumn.unfoldDuration, const Duration(milliseconds: 610));
+
+    // 접을 때는 반대로 위(Daily)부터 사라진다
+    await tester.tap(find.byTooltip('컨트롤 접기'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 150));
+    expect(opacityOf('Daily 스케줄'), lessThan(opacityOf('설정')));
+    await tester.pumpAndSettle();
+  });
+
   testWidgets('목표·STEP 바는 같은 폭·크기, Trip(showGoalBars false)이면 없고 높이가 준다', (tester) async {
     tester.view.physicalSize = const Size(1280, 800);
     tester.view.devicePixelRatio = 1;

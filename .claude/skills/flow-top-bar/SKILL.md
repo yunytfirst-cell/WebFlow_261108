@@ -21,7 +21,10 @@ description: Flow 메인 화면 왼쪽 세로 컨트롤 아이콘(ControlColumn,
   - **접기(−/+) 버튼 = 열 맨 아래**(v1.16.3 사용자 지시 "접기버튼 밑으로 이동" + 선택 "화면 맨 아래 왼쪽"): `Padding > SizedBox(열 폭) > Column[ Expanded(FittedBox(scaleDown, topCenter, 아이콘 7개)), 간격, 접기 버튼 ]`. 아이콘 순서 Daily·알아차림·모드·테마·메모·끝장·설정 → (빈 공간) → 접기. 접어도 7개는 자리를 지키며 숨고 접기 버튼 위치는 그대로.
   - **8개 모두 같은 크기 원형**(v1.16.1 사용자 지시 "아이콘 모양 원형으로 모두 동일", "기존 아이콘 유지"): 모두 `isCircle: true`, 아이콘은 예전 그대로. 모드 버튼은 글자 없이 아이콘만, 툴팁 `모드: TRIP`. 열 폭 = 지름(`widthRatio` 1). `outerWidthFor(지름)` = 여백 포함 폭.
   - 위치: 화면 가운데 9:16 모바일 영역의 왼쪽(창 맨 왼쪽 끝이 아님, v1.16.1). 배치 구조는 `flow-display-modes`의 '모바일 영역'.
-  - 창이 낮으면 `FittedBox(scaleDown, topCenter)`로 위 아이콘 7개를 줄인다(auto_layout_test가 800×400까지 설정 아이콘이 창 안인지 본다).
+  - **아이콘 7개는 아래쪽, 접기 버튼 바로 위**(v1.16.4 사용자 지시 "접기펴기 리스트는 하단으로 옮기고"): FittedBox `alignment: bottomCenter`. 설정 아래 끝~접기 위 끝 = 간격 하나.
+  - **펼침 애니메이션**(v1.16.4 사용자 지시 "밑에서부터 일정 시간을 가지고 차례대로 부드럽게 수직으로 밑에서 위로 펼쳐라" + 선택 "0.06초 간격"): AnimationController 하나(`unfoldDuration` = 0.06×6+0.25 = 0.61초, 시작 value 1). 아래에서 n번째(설정 0 … Daily 6) 아이콘은 `Interval(0.06n/전체, +0.25/전체, easeOutCubic)`로 `Opacity` + 아래에서 지름×`riseRatio`(0.6) 올라오는 `Transform.translate`. 접으면 `reverse()`라 위(Daily)부터 사라진다. 접힌 동안 `IgnorePointer`. 간격(SizedBox)은 애니메이션하지 않아 자리는 그대로.
+  - 테스트 '펼칠 때 아래에서 위로 차례대로…': 150ms 시점 설정 > 끝장 > Daily(0), 끝나면 모두 1, 접을 때 Daily가 먼저 사라짐.
+  - 창이 낮으면 `FittedBox(scaleDown)`로 아이콘 7개를 줄인다(auto_layout_test가 800×400까지 설정 아이콘이 창 안인지 본다).
   - − 접기: `Visibility(maintainSize…)`로 자리는 두고 숨긴다(− 위치 그대로, 2026-11-24 규칙 유지).
 - **TopBar** (`lib/widgets/top_bar.dart`)는 아이콘 없이 위에서부터 `Column[ Daily 박스(있을 때) → 12 → 목표 박스 → 10 → STEP 박스 ]`, 위 여백 `topGap 24`, 아래 `bottomGap 8`.
   - 높이 `TopBar.heightFor(maxWidth, maxHeight, showDailyScheduleBox:, showGoalBars:)` = 보이는 것만 더한다(Daily 76+12, 목표·STEP = 줄높이×2+10). main이 ScaledArea의 unscaledHeight로 쓴다.
