@@ -193,6 +193,34 @@ void main() {
     expect(bumps, 0);
   });
 
+  // v1.16.15 사용자 지시 "외곽 부위 검정색 그라데이션 더 많이"(선택: 벽 전체):
+  // 액자 바깥 끝은 배경과 같은 검정(거의 투명)에서 시작해 안쪽으로 서서히 원래 색이 된다(위·아래·옆 모두)
+  test('액자 바깥 벽은 바깥 끝에서 안쪽으로 검정 그라데이션', () async {
+    final bytes = File(TripWindow.frameAsset).readAsBytesSync();
+    final image = (await (await ui.instantiateImageCodec(bytes)).getNextFrame()).image;
+    final data = (await image.toByteData(format: ui.ImageByteFormat.rawRgba))!;
+    int alphaAt(int x, int y) => data.getUint8((y * image.width + x) * 4 + 3);
+    final w = image.width, h = image.height, cy = h ~/ 2, cx = w ~/ 2;
+    var l = 0, r = w - 1, t = 0, b = h - 1;
+    while (alphaAt(l, cy) == 0) {
+      l++;
+    }
+    while (alphaAt(r, cy) == 0) {
+      r--;
+    }
+    while (alphaAt(cx, t) == 0) {
+      t++;
+    }
+    while (alphaAt(cx, b) == 0) {
+      b--;
+    }
+    for (final edge in [alphaAt(l + 3, cy), alphaAt(r - 3, cy), alphaAt(cx, t + 3), alphaAt(cx, b - 3)]) {
+      expect(edge, lessThan(30)); // 바깥 끝 = 거의 검정(투명)
+    }
+    expect(alphaAt(l + 30, cy), inExclusiveRange(30, 200)); // 가운데쯤 = 반쯤
+    expect(alphaAt(l + 90, cy), 255); // 벽 안쪽 테두리 = 원래 색
+  });
+
   test('여행배경 경로는 저장되고 다시 불러온다, 없으면 빈 값', () async {
     final dir = await Directory.systemTemp.createTemp('trip_bg');
     TripBackgroundSettings.overrideDirectory = dir;

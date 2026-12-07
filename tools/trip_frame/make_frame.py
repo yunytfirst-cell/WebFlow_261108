@@ -32,6 +32,10 @@ SHADE_MAX = 0.45              # 가장자리 바로 안쪽 그늘 진하기
 SHADE_POW = 2.0               # 안쪽으로 옅어지는 곡선 (클수록 가장자리에만)
 TOP_SHADE_H0 = 28             # 블라인드 바로 아래 그늘 높이
 TOP_SHADE_MAX = 0.5
+# 바깥 검정 그라데이션 (v1.16.15 사용자 지시 "외곽 부위 검정색 그라데이션 더 많이", 선택 "벽 전체"):
+# 파일의 둥근 바깥 끝에서 안쪽으로 OUTER_FADE0(reference 픽셀)까지 투명(= 배경 검정) → 원래 색.
+OUTER_FADE0 = 65              # 벽 폭 전체 (바깥 테두리 밝은 선은 바깥 끝에서 약 36~48px 안쪽 × 1.078)
+OUTER_FADE_POW = 1.6          # 클수록 바깥쪽이 더 오래 어둡다
 # v1.16.13 사용자 지적(위 모서리 뾰족한 선) → 원인: 위쪽 원(TOP_R0 320)이 실제 유리(하늘 둥근 모양)보다 훨씬 넓어
 # 창문 회색 안쪽 벽까지 뚫리고, 원과 곧은 윗선이 각지게 만났다. 그래서 위쪽은 사진의 하늘 경계를 줄마다 잰다:
 # 가운데 하늘 색에서 바깥으로 걸어가며 색 차이가 SKY_TOL을 넘는 곳 = 유리 끝. 수식 원보다 안쪽일 때만 쓴다.
@@ -105,6 +109,9 @@ top_band = np.clip(1 - (yy - TOP) / (TOP_SHADE_H0 * S), 0, 1)
 shade_alpha = np.maximum(SHADE_MAX * band ** SHADE_POW, TOP_SHADE_MAX * top_band ** SHADE_POW) * mask
 
 src_alpha = a[..., 3] / 255.0
+# 파일의 둥근 모양이 이미지 끝에 닿아 있어 이미지 끝도 바깥으로 센다(1px 투명 테두리를 두르고 거리 계산)
+inside = ndimage.distance_transform_edt(np.pad(src_alpha > 0.5, 1))[1:-1, 1:-1]
+src_alpha = src_alpha * np.clip(inside / (OUTER_FADE0 * S), 0, 1) ** OUTER_FADE_POW
 alpha = src_alpha * ((1 - hole) + hole * shade_alpha)
 rgb = a[..., :3] * (1 - hole[..., None])     # 유리 쪽은 검정 그늘만
 
