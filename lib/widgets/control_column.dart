@@ -21,6 +21,10 @@ class ControlColumn extends StatefulWidget {
   /// 버튼 지름(화면에 그려지는 크기). [iconSizeFor]로 정한다.
   final double iconSize;
 
+  /// 접기 버튼 가운데가 열 아래 끝에서 떨어진 거리. 주면 그 높이에 맞춘다
+  /// (v1.16.5 사용자 지시 "접기 버튼을 우측 하단 버튼과 수평 중앙 정렬"). 없으면 아래 여백만큼.
+  final double? toggleCenterFromBottom;
+
   const ControlColumn({
     super.key,
     this.onDailyPressed,
@@ -33,6 +37,7 @@ class ControlColumn extends StatefulWidget {
     required this.currentModeName,
     required this.theme,
     required this.iconSize,
+    this.toggleCenterFromBottom,
   });
 
   /// 버튼 사이 간격 (버튼 지름 대비). 예전 가로 줄 12 / 아이콘 35 ≈ 0.34.
@@ -216,7 +221,14 @@ class _ControlColumnState extends State<ControlColumn>
 
     // 아이콘 7개는 아래쪽(접기 버튼 바로 위)에 모은다(창이 낮으면 줄어듦) · 맨 아래: 접기 버튼
     return Padding(
-      padding: EdgeInsets.fromLTRB(edge, edge, edge, edge),
+      padding: EdgeInsets.fromLTRB(
+        edge,
+        edge,
+        edge,
+        widget.toggleCenterFromBottom == null
+            ? edge
+            : (widget.toggleCenterFromBottom! - s / 2).clamp(0.0, double.infinity),
+      ),
       child: SizedBox(
         width: colWidth,
         child: Column(

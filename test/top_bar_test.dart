@@ -1,6 +1,8 @@
 import 'package:flow/models/design_theme.dart';
 import 'package:flow/widgets/clay_button.dart';
 import 'package:flow/widgets/control_column.dart';
+import 'package:flow/widgets/set_group.dart';
+import 'package:flow/widgets/water_fill_button.dart';
 import 'package:flow/widgets/daily_schedule_box.dart';
 import 'package:flow/widgets/goal_list_sidebar.dart';
 import 'package:flow/widgets/goal_title_display.dart';
@@ -147,6 +149,58 @@ void main() {
     await tester.pump(const Duration(milliseconds: 150));
     expect(opacityOf('Daily 스케줄'), lessThan(opacityOf('설정')));
     await tester.pumpAndSettle();
+  });
+
+  // v1.16.5 사용자 지시: 접기 버튼은 오른쪽 하단 버튼 줄(SetGroup)과 수평 가운데 정렬
+  testWidgets('접기 버튼 가운데 = 하단 버튼 줄 가운데 높이', (tester) async {
+    const screen = Size(800, 900);
+    tester.view.physicalSize = screen;
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final theme = AppThemeData.getTheme(AppThemeMode.values.first);
+    final rowH = SetGroup.heightFor(screen.width, screen.height, SetGroup.tripPlayScale);
+    final gap = screen.height * 0.02;
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: Stack(children: [
+          Positioned.fill(
+            child: Column(children: [
+              const Expanded(child: SizedBox()),
+              SetGroup(
+                isRunning: false,
+                onToggle: () {},
+                onReset: () {},
+                isAlarmOn: false,
+                onToggleSound: () {},
+                theme: theme,
+                screenMaxHeight: screen.height,
+                screenMaxWidth: screen.width,
+                playScale: SetGroup.tripPlayScale,
+              ),
+              SizedBox(height: gap),
+            ]),
+          ),
+          Positioned(
+            top: 0,
+            left: 0,
+            bottom: 0,
+            child: ControlColumn(
+              iconSize: ControlColumn.iconSizeFor(screen),
+              toggleCenterFromBottom: gap + rowH / 2,
+              onToggleDisplayMode: () {},
+              currentModeName: 'trip',
+              theme: theme,
+            ),
+          ),
+        ]),
+      ),
+    ));
+    final toggleY = tester.getCenter(find.byTooltip('컨트롤 접기')).dy;
+    final playY = tester.getCenter(find.byType(WaterFillButton)).dy;
+    expect(toggleY, moreOrLessEquals(playY, epsilon: 1));
+    expect(tester.getRect(find.byType(SetGroup)).height, moreOrLessEquals(rowH, epsilon: 0.5));
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('목표·STEP 바는 같은 폭·크기, Trip(showGoalBars false)이면 없고 높이가 준다', (tester) async {

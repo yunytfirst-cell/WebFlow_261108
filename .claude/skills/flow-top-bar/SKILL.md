@@ -22,6 +22,7 @@ description: Flow 메인 화면 왼쪽 세로 컨트롤 아이콘(ControlColumn,
   - **8개 모두 같은 크기 원형**(v1.16.1 사용자 지시 "아이콘 모양 원형으로 모두 동일", "기존 아이콘 유지"): 모두 `isCircle: true`, 아이콘은 예전 그대로. 모드 버튼은 글자 없이 아이콘만, 툴팁 `모드: TRIP`. 열 폭 = 지름(`widthRatio` 1). `outerWidthFor(지름)` = 여백 포함 폭.
   - 위치: 화면 가운데 9:16 모바일 영역의 왼쪽(창 맨 왼쪽 끝이 아님, v1.16.1). 배치 구조는 `flow-display-modes`의 '모바일 영역'.
   - **아이콘 7개는 아래쪽, 접기 버튼 바로 위**(v1.16.4 사용자 지시 "접기펴기 리스트는 하단으로 옮기고"): FittedBox `alignment: bottomCenter`. 설정 아래 끝~접기 위 끝 = 간격 하나.
+  - **접기 버튼 높이 = 하단 버튼 줄 가운데**(v1.16.5 사용자 지시 "접기펴기 버튼 위치는 우측의 버튼과 수평 중앙 정렬", 그림에 빨간 가로선): main이 `ControlColumn(toggleCenterFromBottom: 높이×0.02 + SetGroup.heightFor(폭, 높이, playScale)/2)`를 넘기고, 열의 아래 여백 = 그 값 − 지름/2. `SetGroup.buttonSizeFor`·`heightFor`는 SetGroup이 쓰는 것과 같은 static 계산이라 둘이 어긋나지 않는다. 테스트 '접기 버튼 가운데 = 하단 버튼 줄 가운데 높이'(1px 이내).
   - **펼침 애니메이션**(v1.16.4 사용자 지시 "밑에서부터 일정 시간을 가지고 차례대로 부드럽게 수직으로 밑에서 위로 펼쳐라" + 선택 "0.06초 간격"): AnimationController 하나(`unfoldDuration` = 0.06×6+0.25 = 0.61초, 시작 value 1). 아래에서 n번째(설정 0 … Daily 6) 아이콘은 `Interval(0.06n/전체, +0.25/전체, easeOutCubic)`로 `Opacity` + 아래에서 지름×`riseRatio`(0.6) 올라오는 `Transform.translate`. 접으면 `reverse()`라 위(Daily)부터 사라진다. 접힌 동안 `IgnorePointer`. 간격(SizedBox)은 애니메이션하지 않아 자리는 그대로.
   - 테스트 '펼칠 때 아래에서 위로 차례대로…': 150ms 시점 설정 > 끝장 > Daily(0), 끝나면 모두 1, 접을 때 Daily가 먼저 사라짐.
   - 창이 낮으면 `FittedBox(scaleDown)`로 아이콘 7개를 줄인다(auto_layout_test가 800×400까지 설정 아이콘이 창 안인지 본다).

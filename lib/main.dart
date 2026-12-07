@@ -793,6 +793,18 @@ class _MainAreaState extends State<MainArea> with WindowListener {
                             bottom: 0,
                             child: ControlColumn(
                               iconSize: ControlColumn.iconSizeFor(screenSize),
+                            // v1.16.5: 접기 버튼 가운데 = 하단 버튼 줄(SetGroup) 가운데 높이.
+                            // 줄 아래 여백(높이 2%) + 줄 높이의 절반.
+                            toggleCenterFromBottom:
+                                constraints.maxHeight * 0.02 +
+                                SetGroup.heightFor(
+                                      constraints.maxWidth,
+                                      constraints.maxHeight,
+                                      _currentMode == DisplayMode.trip
+                                          ? SetGroup.tripPlayScale
+                                          : 1.0,
+                                    ) /
+                                    2,
                               onDailyPressed: _openDailyScheduleDialog,
                               onMemoPressed: _openVirtualNotepad,
                               onToggleSiderbar: () => setState(() {

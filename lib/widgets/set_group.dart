@@ -39,26 +39,30 @@ class SetGroup extends StatelessWidget {
   /// 하단 버튼 크기 배율 (2026-12-07, 예전 크기의 1/2).
   static const double sizeScale = 0.5;
 
-  @override
-  Widget build(BuildContext context) {
-    // [규격 설정] 버튼의 최소/최대 사이즈 제한
+  /// 리셋·소리 버튼 지름. 가로의 15% 또는 세로의 10% 중 작은 값(45~90) × sizeScale.
+  static double buttonSizeFor(double screenMaxWidth, double screenMaxHeight) {
     const double minBtnSize = 45.0;
     const double maxBtnSize = 90.0;
-    
-    // 가로/세로 비율을 고려한 기준 사이즈 계산
-    // 가로의 15% 또는 세로의 10% 중 작은 쪽을 선택하여 깨짐 방지
-    double baseSize = (screenMaxWidth * 0.15 < screenMaxHeight * 0.10) 
-        ? screenMaxWidth * 0.15 
+    final double baseSize = (screenMaxWidth * 0.15 < screenMaxHeight * 0.10)
+        ? screenMaxWidth * 0.15
         : screenMaxHeight * 0.10;
+    return baseSize.clamp(minBtnSize, maxBtnSize) * sizeScale;
+  }
 
-    // 최종 버튼 사이즈 결정 (제한 범위 적용)
-    // 2026-12-07 사용자 지시 "하단 아이콘 지금의 1/2": 버튼·높이·간격 모두 sizeScale 배
-    double buttonSize = baseSize.clamp(minBtnSize, maxBtnSize) * sizeScale;
-
-    // 컨테이너 높이는 버튼 크기에 비례하여 결정 (예전 최소 65, 최대 150의 sizeScale 배)
-    double containerHeight = (buttonSize * 1.5).clamp(65.0 * sizeScale, 150.0 * sizeScale);
+  /// 버튼 줄 높이. 버튼×1.5(예전 65~150의 sizeScale 배), 재생 버튼이 더 크면 그 크기.
+  /// main.dart가 왼쪽 접기 버튼을 이 줄의 가운데 높이에 맞출 때도 쓴다(v1.16.5).
+  static double heightFor(double screenMaxWidth, double screenMaxHeight, double playScale) {
+    final double buttonSize = buttonSizeFor(screenMaxWidth, screenMaxHeight);
+    final double h = (buttonSize * 1.5).clamp(65.0 * sizeScale, 150.0 * sizeScale);
     final double playSize = buttonSize * playScale;
-    if (containerHeight < playSize) containerHeight = playSize;
+    return h < playSize ? playSize : h;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final double buttonSize = buttonSizeFor(screenMaxWidth, screenMaxHeight);
+    final double containerHeight = heightFor(screenMaxWidth, screenMaxHeight, playScale);
+    final double playSize = buttonSize * playScale;
 
     return Center(
       child: Container(
