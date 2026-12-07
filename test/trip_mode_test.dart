@@ -98,7 +98,7 @@ void main() {
   });
 
   test('창문 비율은 사진과 같고 영상 확장자만 재생한다', () {
-    expect(TripWindow.aspectRatio, closeTo(684 / 851, 1e-9));
+    expect(TripWindow.aspectRatio, closeTo(769 / 916, 1e-9));
     // 유리 구멍: 가운데 높이에선 좌우 끝까지, 위·아래 곡선에선 안으로 들어간다
     expect(TripWindow.glassInsetAt(400), 0);
     expect(TripWindow.glassInsetAt(150), greaterThan(0));

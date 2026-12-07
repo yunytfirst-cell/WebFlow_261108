@@ -36,16 +36,18 @@ class TripWindow extends StatefulWidget {
   // 가장자리를 검정으로 어둡게 해 assets/images/trip_window_frame.png를 만든다.
   // 아래 구멍 수치는 그 스크립트와 **반드시 같아야** 한다(원본 픽셀 기준).
   static const String frameAsset = 'assets/images/trip_window_frame.png';
-  // 좌우 대칭 액자(v1.16.1): 유리 가운데 기준으로 폭 L+R = 684 (make_frame.py)
-  static const double imageWidth = 684, imageHeight = 851;
+  // v1.16.12 사용자 지시 "image/airframe.png 그대로 적용": 액자 = 사용자가 오려 낸 airframe.png(753x916)
+  // + 왼쪽 투명 여백 16px(유리 가운데 = 이미지 가운데). 유리 수치는 원본 사진(reference.png) 픽셀 값에
+  // airframe 배율·이동을 적용한다: x * srcScale + padX, y * srcScale + shiftY (make_frame.py S, SHIFT_Y, PAD_LEFT).
+  static const double srcScale = 1.078, padX = 16, shiftY = -1;
+  static const double imageWidth = 769, imageHeight = 916;
   static const double aspectRatio = imageWidth / imageHeight;
-  static const double glassLeft = 103, glassRight = 581;
-  // 영상을 자르는 윗선. v1.16.11 사진 그대로(사용자 선택 ②): 액자 PNG 구멍 윗선은 사진의 블라인드
-  // 아래 끝을 열마다 따라가 103~110px이다. 영상은 그보다 조금 위에서 자르고 블라인드는 PNG가 덮는다.
-  static const double glassTop = 100;
-  static const double glassBottom = 766;
-  static const double topRadius = 320, topCurveEndY = 290;
-  static const double bottomRadius = 215, bottomCurveStartY = 551;
+  static const double glassLeft = 103 * srcScale + padX, glassRight = 581 * srcScale + padX;
+  // 영상을 자르는 윗선. PNG 구멍 윗선(110 → 117.6)보다 조금 위에서 자르고 블라인드는 PNG가 덮는다.
+  static const double glassTop = 104 * srcScale + shiftY;
+  static const double glassBottom = 766 * srcScale + shiftY;
+  static const double topRadius = 320 * srcScale, topCurveEndY = 290 * srcScale + shiftY;
+  static const double bottomRadius = 215 * srcScale, bottomCurveStartY = 551 * srcScale + shiftY;
   static const double glassGrow = 3; // 구멍을 바깥으로 넓힌 픽셀
 
 
