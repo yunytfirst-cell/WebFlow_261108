@@ -40,23 +40,14 @@ class TripWindow extends StatefulWidget {
   static const double imageWidth = 684, imageHeight = 851;
   static const double aspectRatio = imageWidth / imageHeight;
   static const double glassLeft = 103, glassRight = 581;
-  static const double glassTop = 107; // 블라인드 아래 끝 (위쪽은 여기서 자른다)
+  // 영상을 자르는 윗선. v1.16.11 사진 그대로(사용자 선택 ②): 액자 PNG 구멍 윗선은 사진의 블라인드
+  // 아래 끝을 열마다 따라가 103~110px이다. 영상은 그보다 조금 위에서 자르고 블라인드는 PNG가 덮는다.
+  static const double glassTop = 100;
   static const double glassBottom = 766;
   static const double topRadius = 320, topCurveEndY = 290;
   static const double bottomRadius = 215, bottomCurveStartY = 551;
   static const double glassGrow = 3; // 구멍을 바깥으로 넓힌 픽셀
 
-  /// 구멍 위 모서리 둥글기 반지름 (v1.16.10 사용자 지적 "위쪽 끝부분 테두리 폭이 뾰족").
-  /// 윗선과 위쪽 큰 원호가 각지게 만나던 곳을 이 반지름 원으로 잇는다. make_frame.py FILLET과 같아야 한다.
-  static const double topFillet = 45;
-
-  /// 구멍 윗선 (넓힌 만큼 위)
-  static const double _holeTop = glassTop - glassGrow;
-  static const double _filletCy = _holeTop + topFillet;
-  static final double _filletCx = topRadius -
-      math.sqrt(math.pow(topRadius - topFillet, 2) - math.pow(_filletCy - topCurveEndY, 2));
-  static const double _filletEndY = topCurveEndY +
-      (_filletCy - topCurveEndY) * topRadius / (topRadius - topFillet);
 
   static const List<Color> skyColors = [
     Color(0xFFAFC0CA),
@@ -67,10 +58,6 @@ class TripWindow extends StatefulWidget {
 
   /// 원본 픽셀 y에서 유리 좌우가 안으로 들어간 양.
   static double glassInsetAt(double y) {
-    if (y < _filletEndY) {
-      final d = y - _filletCy;
-      return _filletCx - math.sqrt(math.max(topFillet * topFillet - d * d, 0));
-    }
     if (y < topCurveEndY) {
       final d = topCurveEndY - y;
       return topRadius - math.sqrt(math.max(topRadius * topRadius - d * d, 0));
@@ -87,7 +74,7 @@ class TripWindow extends StatefulWidget {
   static Path glassPath(double w) {
     final s = w / imageWidth;
     final left = <Offset>[], right = <Offset>[];
-    for (double y = _holeTop; y <= glassBottom; y += 2) {
+    for (double y = glassTop - glassGrow; y <= glassBottom; y += 2) {
       final k = glassInsetAt(y);
       if (glassLeft + k > glassRight - k) break;
       left.add(Offset((glassLeft + k - glassGrow) * s, y * s));
