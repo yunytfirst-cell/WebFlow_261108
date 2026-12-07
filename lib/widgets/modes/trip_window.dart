@@ -46,6 +46,18 @@ class TripWindow extends StatefulWidget {
   static const double bottomRadius = 215, bottomCurveStartY = 551;
   static const double glassGrow = 3; // 구멍을 바깥으로 넓힌 픽셀
 
+  /// 구멍 위 모서리 둥글기 반지름 (v1.16.10 사용자 지적 "위쪽 끝부분 테두리 폭이 뾰족").
+  /// 윗선과 위쪽 큰 원호가 각지게 만나던 곳을 이 반지름 원으로 잇는다. make_frame.py FILLET과 같아야 한다.
+  static const double topFillet = 45;
+
+  /// 구멍 윗선 (넓힌 만큼 위)
+  static const double _holeTop = glassTop - glassGrow;
+  static const double _filletCy = _holeTop + topFillet;
+  static final double _filletCx = topRadius -
+      math.sqrt(math.pow(topRadius - topFillet, 2) - math.pow(_filletCy - topCurveEndY, 2));
+  static const double _filletEndY = topCurveEndY +
+      (_filletCy - topCurveEndY) * topRadius / (topRadius - topFillet);
+
   static const List<Color> skyColors = [
     Color(0xFFAFC0CA),
     Color(0xFFE9C9A6),
@@ -55,6 +67,10 @@ class TripWindow extends StatefulWidget {
 
   /// 원본 픽셀 y에서 유리 좌우가 안으로 들어간 양.
   static double glassInsetAt(double y) {
+    if (y < _filletEndY) {
+      final d = y - _filletCy;
+      return _filletCx - math.sqrt(math.max(topFillet * topFillet - d * d, 0));
+    }
     if (y < topCurveEndY) {
       final d = topCurveEndY - y;
       return topRadius - math.sqrt(math.max(topRadius * topRadius - d * d, 0));
@@ -71,17 +87,13 @@ class TripWindow extends StatefulWidget {
   static Path glassPath(double w) {
     final s = w / imageWidth;
     final left = <Offset>[], right = <Offset>[];
-    for (double y = glassTop; y <= glassBottom; y += 2) {
+    for (double y = _holeTop; y <= glassBottom; y += 2) {
       final k = glassInsetAt(y);
       if (glassLeft + k > glassRight - k) break;
       left.add(Offset((glassLeft + k - glassGrow) * s, y * s));
       right.add(Offset((glassRight - k + glassGrow) * s, y * s));
     }
-    return Path()
-      ..moveTo(left.first.dx, (glassTop - glassGrow) * s)
-      ..addPolygon([...left, ...right.reversed], false)
-      ..lineTo(right.first.dx, (glassTop - glassGrow) * s)
-      ..close();
+    return Path()..addPolygon([...left, ...right.reversed], true);
   }
 
   static const List<String> videoExtensions = [

@@ -39,7 +39,8 @@ main.dart에서 trip은 `switch` 앞에서 `TripModeView`로 먼저 돌려준다
 - **앱**: `TripWindow`는 Stack이다.
   - ① `ClipPath(_GlassClipper)`로 자른 영상(없으면 노을 하늘 `skyColors`).
   - ② `Image.asset(frameAsset, fit: fill)`을 맨 위에 둔다(IgnorePointer).
-  - 구멍 수치는 `TripWindow.glass*`·`topRadius`·`bottomRadius` 상수로 두며, **make_frame.py와 같아야 한다**. 하나를 바꾸면 둘 다 바꾸고, 테스트(`trip_mode_test`의 `glassPath`)를 돌린다.
+  - **위 모서리 둥글기 `topFillet = 45`** (v1.16.10 사용자 지적 "위쪽 끝부분 테두리 폭이 뾰족하게"): 원인은 구멍 윗선(블라인드 아래 y=107)과 옆 큰 원호(반지름 320)가 약 57px 안쪽에서 각지게 만나, 그 사이 테두리가 쐐기처럼 가늘어진 것. 반지름 45 원을 윗선·큰 원호 둘 다에 닿게 넣어 잇는다(`glassInsetAt`: y < 닿는 점이면 모서리 원). 윗선은 `glassTop − glassGrow`(104)에서 바로 시작해 예전 3px 계단도 없앴다. make_frame.py `FILLET`(3번째 인자로 바꿔 시험 가능: `… reference.png out.png 30`)과 같아야 한다. 0/30/45 비교 시안에서 45가 가장 자연스러웠다. 확인: 파란 배경에 PNG를 얹어 위쪽을 확대해 보고, 공식 x±4px에서 PNG 알파(안 ≈0, 밖 >150)를 찍는다. 테스트 '유리 구멍 위 모서리는 둥글다(각 없음)'.
+- 구멍 수치는 `TripWindow.glass*`·`topRadius`·`bottomRadius`·`topFillet` 상수로 두며, **make_frame.py와 같아야 한다**. 하나를 바꾸면 둘 다 바꾸고, 테스트(`trip_mode_test`의 `glassPath`)를 돌린다.
 - 비율 = 717/851. 폭은 TripModeView가 정한다(위 표).
 - 예전 Figma 디자인(v1.14.4): https://www.figma.com/design/0YExMqr0Zn4A9BzdV6QgMb. 지금은 쓰지 않는다.
 - **앱 배경 = 완전 검정 `BackgroundEngine.appBackgroundColor`(#000000), 모든 모드**(v1.14.4 사용자 선택). v1.14.2의 'Trip 배경 = 벽 색 #2B2620'은 없앴다. 버튼 색은 테마 색 그대로다.

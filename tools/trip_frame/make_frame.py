@@ -16,18 +16,29 @@ W, H = im.size
 TOP_R, TOP_CY = 320, 290      # 위쪽 곡선: 반지름, 세로 시작점
 BOT_R, BOT_CY = 215, 551      # 아래쪽 곡선
 GROW = 3                      # 구멍을 바깥으로 넓히는 픽셀 (사진 하늘 잔상 방지)
+# 위 모서리 둥글게 (v1.16.10 사용자 지적 "위쪽 끝부분 테두리 폭이 뾰족"):
+# 윗선(y=CUT)과 위쪽 큰 원호가 각지게 만나 테두리가 쐐기처럼 가늘어졌다.
+# 반지름 FILLET 원을 윗선과 큰 원호 둘 다에 닿게 넣어 그 사이를 둥글게 잇는다.
+FILLET = int(sys.argv[3]) if len(sys.argv) > 3 else 45
+TOP = CUT - GROW                               # 구멍 윗선 (넓힌 만큼 위)
+_bcx = TOP_R                                   # 큰 원 중심 x (L 기준 안쪽 거리)
+_fcy = TOP + FILLET                            # 모서리 원 중심 y
+_fcx = _bcx - math.sqrt((TOP_R - FILLET) ** 2 - (_fcy - TOP_CY) ** 2)
+_ty = TOP_CY + (_fcy - TOP_CY) * TOP_R / (TOP_R - FILLET)   # 두 원이 닿는 점 y
 def inset(y):
+    if FILLET > 0 and y < _ty:
+        d = y - _fcy; return _fcx - math.sqrt(max(FILLET**2 - d*d, 0))
     if y < TOP_CY:
         d = TOP_CY - y; return TOP_R - math.sqrt(max(TOP_R**2 - d*d, 0))
     if y > BOT_CY:
         d = y - BOT_CY; return BOT_R - math.sqrt(max(BOT_R**2 - d*d, 0))
     return 0
 left = []; right = []
-for y in range(CUT, BOT + 1):
+for y in range(TOP, BOT + 1):
     k = inset(y)
     if L + k > R - k: break
     left.append((L + k - GROW, y)); right.append((R - k + GROW, y))
-poly = [(left[0][0], CUT - GROW)] + left + right[::-1] + [(right[0][0], CUT - GROW)]
+poly = left + right[::-1]
 hole = Image.new('L', (W, H), 0); ImageDraw.Draw(hole).polygon(poly, fill=255)
 hole = hole.filter(ImageFilter.GaussianBlur(0.8))
 # 바깥 벽: 사각형 모서리가 보이지 않게 창 테두리를 따라가는 둥근 모양으로 서서히 투명하게

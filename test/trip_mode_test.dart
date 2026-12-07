@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:io';
 
 import 'package:flow/models/display_mode.dart';
@@ -108,6 +109,24 @@ void main() {
     expect(path.contains(const Offset(340, 60)), isFalse); // 블라인드 위
     expect(TripWindow.isVideo('a/b.MP4'), isTrue);
     expect(TripWindow.isVideo('a/b.png'), isFalse);
+  });
+
+  // v1.16.10 사용자 지적 "위쪽 끝부분 테두리 폭이 뾰족": 윗선과 옆 곡선 사이를 둥글게 잇는다
+  test('유리 구멍 위 모서리는 둥글다(각 없음)', () {
+    // 윗선에서 아래로 내려갈수록 안쪽 들어간 양이 매끄럽게 줄어든다(갑자기 뛰지 않음)
+    const top = TripWindow.glassTop - TripWindow.glassGrow;
+    double prev = TripWindow.glassInsetAt(top);
+    for (double y = top + 1; y < TripWindow.topCurveEndY; y++) {
+      final k = TripWindow.glassInsetAt(y);
+      expect(k, lessThanOrEqualTo(prev + 1e-9));
+      expect(prev - k, lessThan(TripWindow.topFillet), reason: 'y=$y');
+      prev = k;
+    }
+    // 모서리 원이 없을 때(뾰족)보다 윗선이 더 안쪽에서 시작한다
+    const d = TripWindow.topCurveEndY - top;
+    final sharp = TripWindow.topRadius -
+        math.sqrt(TripWindow.topRadius * TripWindow.topRadius - d * d);
+    expect(TripWindow.glassInsetAt(top), greaterThan(sharp + 10));
   });
 
   test('여행배경 경로는 저장되고 다시 불러온다, 없으면 빈 값', () async {
