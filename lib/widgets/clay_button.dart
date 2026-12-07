@@ -29,23 +29,13 @@ class ClayButton extends StatefulWidget {
 }
 
 class _ClayButtonState extends State<ClayButton> {
+  static const double normalAlpha = 220 / 255;
+  static const double pressedAlpha = 1.0;
+
   bool _isPressed = false;
 
   @override
   Widget build(BuildContext context) {
-    int r = (widget.baseColor.r * 255).round();
-    int g = (widget.baseColor.g * 255).round();
-    int b = (widget.baseColor.b * 255).round();
-
-    // 그림자 및 하이라이트 색상 계산
-    final Color shadowColor = Color.fromARGB(
-      180,
-      (r - 60).clamp(0, 255),
-      (g - 60).clamp(0, 255),
-      (b - 50).clamp(0, 255),
-    );
-    final Color lightColor = Colors.white.withValues(alpha: 200 / 255);
-
     final Color preferredContentColor = widget.textColor ?? Colors.black;
     final Color fallbackContentColor =
         ThemeData.estimateBrightnessForColor(widget.baseColor) ==
@@ -57,54 +47,19 @@ class _ClayButtonState extends State<ClayButton> {
         ? preferredContentColor
         : fallbackContentColor;
 
-    final Color lighterColor = Color.fromARGB(
-      (widget.baseColor.a * 255).round(),
-      (r + 30).clamp(0, 255),
-      (g + 30).clamp(0, 255),
-      (b + 30).clamp(0, 255),
-    );
-
     Widget content = AnimatedContainer(
       duration: const Duration(milliseconds: 100),
       width: widget.isCircle ? widget.size : null,
       height: widget.size,
       padding: EdgeInsets.symmetric(horizontal: widget.isCircle ? 0 : 22, vertical: 5),
       decoration: BoxDecoration(
-        color: widget.baseColor.withValues(alpha: 220 / 255),
+        // 2026-12-07 사용자 지시 "글레스적용 빼기": 유리·빛(밝은 번짐 그림자, 그라데이션)을 없앤 단색.
+        // 누르면 조금 진해진다.
+        color: widget.baseColor.withValues(
+          alpha: _isPressed ? pressedAlpha : normalAlpha,
+        ),
         shape: widget.isCircle ? BoxShape.circle : BoxShape.rectangle,
         borderRadius: widget.isCircle ? null : BorderRadius.circular(widget.borderRadius),
-        boxShadow: _isPressed
-            ? [
-                BoxShadow(
-                  color: shadowColor.withValues(alpha: 100 / 255),
-                  offset: const Offset(1, 1),
-                  blurRadius: 1,
-                  spreadRadius: 1,
-                )
-              ]
-            : [
-                BoxShadow(
-                  color: shadowColor,
-                  offset: const Offset(3, 3),
-                  blurRadius: 5,
-                  spreadRadius: 2,
-                ),
-                BoxShadow(
-                  color: lightColor,
-                  offset: const Offset(-2, -2),
-                  blurRadius: 2,
-                  spreadRadius: 2,
-                ),
-              ],
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [
-            widget.baseColor.withValues(alpha: 200 / 255),
-            widget.baseColor,
-            lighterColor,
-          ],
-        ),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,

@@ -1,11 +1,13 @@
 import 'dart:io';
 
-import 'package:flow/models/design_theme.dart';
 import 'package:flow/models/display_mode.dart';
 import 'package:flow/services/trip_background_settings.dart';
 import 'package:flow/widgets/modes/trip_mode_view.dart';
 import 'package:flow/widgets/modes/trip_window.dart';
+import 'package:flow/widgets/scaled_area.dart';
+import 'package:flow/widgets/set_group.dart';
 import 'package:flow/widgets/settings_dialog.dart';
+import 'package:flow/widgets/top_bar.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -16,26 +18,61 @@ void main() {
     expect(DisplayMode.values.last, DisplayMode.trip);
   });
 
-  testWidgets('창문이 보이고 카운터 숫자·원 버튼은 없으며 창문을 누르면 카운트', (tester) async {
+  testWidgets('창문만 보이고(문구·사운드·리셋 없음) 누르면 카운트, 공간을 비율대로 채운다', (tester) async {
     var count = 0;
     await tester.pumpWidget(MaterialApp(
       home: Scaffold(
-        body: TripModeView(
-          videoPath: '',
-          onIncrement: () => count++,
-          onReset: () {},
-          theme: AppThemeData.getTheme(AppThemeMode.values.first),
-          isAlarmOn: true,
-          onToggleSound: () {},
+        body: SizedBox(
+          width: 800,
+          height: 500,
+          child: TripModeView(videoPath: '', onIncrement: () => count++),
         ),
       ),
     ));
     expect(find.byKey(const ValueKey('tripWindow')), findsOneWidget);
-    expect(find.byIcon(Icons.touch_app), findsNothing);
-    expect(find.text('CLICK TO COUNT'), findsOneWidget);
-    expect(find.byIcon(Icons.refresh), findsOneWidget);
+    expect(find.text('CLICK TO COUNT'), findsNothing);
+    expect(find.byIcon(Icons.refresh), findsNothing);
+    expect(find.byIcon(Icons.volume_up), findsNothing);
+    final size = tester.getSize(find.byType(TripWindow));
+    // 세로가 모자라므로 세로 95%를 채우고 폭은 비율대로
+    expect(size.height, closeTo(500 * TripModeView.fillRatio, 0.5));
+    expect(size.width / size.height, closeTo(TripWindow.aspectRatio, 1e-6));
     await tester.tap(find.byType(TripWindow));
     expect(count, 1);
+  });
+
+  testWidgets('ScaledArea: 2/3로 줄여 그리고 줄어든 자리에서도 버튼이 눌린다', (tester) async {
+    var tapped = 0;
+    await tester.pumpWidget(MaterialApp(
+      home: Align(
+        alignment: Alignment.topLeft,
+        child: SizedBox(
+          width: 600,
+          child: ScaledArea(
+            scale: TopBar.displayScale,
+            unscaledHeight: 150,
+            child: Align(
+              alignment: Alignment.topRight,
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () => tapped++,
+                child: const SizedBox(key: ValueKey('rightBtn'), width: 60, height: 60),
+              ),
+            ),
+          ),
+        ),
+      ),
+    ));
+    expect(tester.getSize(find.byType(ScaledArea)), const Size(600, 100));
+    final rect = tester.getRect(find.byKey(const ValueKey('rightBtn')));
+    expect(rect.right, closeTo(600, 0.01));
+    expect(rect.width, closeTo(40, 0.01));
+    await tester.tapAt(rect.center);
+    expect(tapped, 1);
+  });
+
+  test('하단 버튼은 예전의 1/2', () {
+    expect(SetGroup.sizeScale, 0.5);
   });
 
   test('창문 비율은 사진과 같고 영상 확장자만 재생한다', () {

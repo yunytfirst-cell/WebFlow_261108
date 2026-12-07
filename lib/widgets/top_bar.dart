@@ -63,10 +63,16 @@ class TopBar extends StatefulWidget implements PreferredSizeWidget {
   /// main.dart의 본문 시작 높이도 이만큼 더 내린다.
   static const double topGap = 24.0;
 
+  /// 2026-12-07 사용자 지시 "상부 표시부 2/3로 축소" (모든 모드). main.dart가 ScaledArea로
+  /// TopBar 전체를 이 배율로 줄여 그린다. TopBar 안의 배치·비율은 그대로다.
+  static const double displayScale = 2 / 3;
+
+  /// 줄이기 전 TopBar 높이.
+  static double heightFor(double maxHeight, bool showDailyScheduleBox) =>
+      topGap + (maxHeight * 0.25).clamp(90.0, 165.0) + (showDailyScheduleBox ? 112.0 : 0.0);
+
   @override
-  Size get preferredSize => Size.fromHeight(
-        topGap + (maxHeight * 0.25).clamp(90.0, 165.0) + (showDailyScheduleBox ? 112.0 : 0.0),
-      );
+  Size get preferredSize => Size.fromHeight(heightFor(maxHeight, showDailyScheduleBox));
 }
 
 class _TopBarState extends State<TopBar> {

@@ -7,6 +7,10 @@ description: Flow 메인 화면 상단바(TopBar, lib/widgets/top_bar.dart)의 �
 
 이 문서만 보고 같은 결과를 다시 만들 수 있어야 한다. 테스트: `test/top_bar_test.dart`.
 
+
+## 화면 전체 2/3 축소 (2026-12-07, v1.14.1)
+- main.dart가 TopBar 전체를 `ScaledArea(scale: TopBar.displayScale = 2/3)`로 감싸 줄여 그린다(모든 모드). 이 skill의 크기·간격 수치는 **줄이기 전** 값이며 그대로 유지한다. 자세한 내용: `flow-display-modes`.
+- 버튼(ClayButton)은 유리·빛 효과 없는 단색이다.
 ## 구조 (`_TopBarState.build`, `Stack`)
 
 - **위쪽 여백** `TopBar.topGap = 24` (2026-11-24 사용자 지적 "컨트롤 바 위쪽 높이 간격 20~30 줄 것, 시각적으로 불편"; 원인: 아이콘 행이 top 2로 창 위 끝에 붙어 있었음). `preferredSize`에 더하고, 아이콘 행 top·Daily 스케줄 박스 top(24 → topGap+24)에도 더한다. **main.dart 본문 시작 SizedBox 높이에도 `TopBar.topGap`을 더한다**(안 그러면 본문과 겹침).

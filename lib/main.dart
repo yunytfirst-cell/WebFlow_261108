@@ -22,6 +22,7 @@ import 'widgets/modes/info_bar_mode_view.dart';
 import 'widgets/modes/timeline_mode_view.dart';
 import 'widgets/modes/slim_mode_view.dart';
 import 'widgets/modes/trip_mode_view.dart';
+import 'widgets/scaled_area.dart';
 import 'services/trip_background_settings.dart';
 
 import 'services/meta_service.dart';
@@ -581,10 +582,12 @@ class _MainAreaState extends State<MainArea> with WindowListener {
                     children: [
                       SizedBox(
                         // 상단바 위 여백(TopBar.topGap)만큼 본문도 내린다
+                        // 2026-12-07 상부 표시부 2/3 축소에 맞춰 본문 시작 높이도 같은 배율
                         height:
                             (TopBar.topGap +
-                            (screenSize.height * 0.24).clamp(85.0, 160.0) +
-                            (_showDailyScheduleBox ? 112.0 : 0.0)),
+                                (screenSize.height * 0.24).clamp(85.0, 160.0) +
+                                (_showDailyScheduleBox ? 112.0 : 0.0)) *
+                            TopBar.displayScale,
                       ),
                       Expanded(
                         child: AnimatedSwitcher(
@@ -637,6 +640,13 @@ class _MainAreaState extends State<MainArea> with WindowListener {
                   right: 0,
                   child: SafeArea(
                     bottom: false,
+                    // 2026-12-07 사용자 지시: 상부 표시부(아이콘 줄·목표·FINISH·Daily)를 2/3로 축소
+                    child: ScaledArea(
+                    scale: TopBar.displayScale,
+                    unscaledHeight: TopBar.heightFor(
+                      screenSize.height,
+                      _showDailyScheduleBox,
+                    ),
                     child: TopBar(
                       onDailyPressed: _openDailyScheduleDialog,
                       onMemoPressed: _openVirtualNotepad,
@@ -657,7 +667,7 @@ class _MainAreaState extends State<MainArea> with WindowListener {
                       selectedSubGoal: _selectedSubGoal,
                       sidebarGoals: _mainFromAwareness ? _awarenessItems : _sidebarGoals,
                       scrollController: _subGoalScrollController,
-                      maxWidth: screenSize.width,
+                      maxWidth: screenSize.width / TopBar.displayScale,
                       maxHeight: screenSize.height,
                       onClose: () => setState(() => _selectedSubGoal = ""),
                       onToggleDisplayMode: _toggleDisplayMode,
@@ -670,6 +680,7 @@ class _MainAreaState extends State<MainArea> with WindowListener {
                       onCloseDailyScheduleBox: () =>
                           setState(() => _showDailyScheduleBox = false),
                       onOpenDailyScheduleEditor: _openDailyScheduleDialog,
+                    ),
                     ),
                   ),
                 ),
@@ -851,11 +862,7 @@ class _MainAreaState extends State<MainArea> with WindowListener {
               return TripModeView(
                 videoPath: _tripVideoPath,
                 onIncrement: _incrementCounter,
-                onReset: _resetCounter,
-                theme: _currentTheme,
                 opacity: _uiOpacity,
-                isAlarmOn: _isAlarmOn,
-                onToggleSound: _toggleVideoSound,
               );
             }
             switch (_currentMode) {

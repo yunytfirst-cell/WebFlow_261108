@@ -24,6 +24,9 @@ class SetGroup extends StatelessWidget {
     required this.screenMaxWidth, // [추가]
   });
 
+  /// 하단 버튼 크기 배율 (2026-12-07, 예전 크기의 1/2).
+  static const double sizeScale = 0.5;
+
   @override
   Widget build(BuildContext context) {
     // [규격 설정] 버튼의 최소/최대 사이즈 제한
@@ -37,10 +40,11 @@ class SetGroup extends StatelessWidget {
         : screenMaxHeight * 0.10;
 
     // 최종 버튼 사이즈 결정 (제한 범위 적용)
-    double buttonSize = baseSize.clamp(minBtnSize, maxBtnSize);
-    
-    // 컨테이너 높이는 버튼 크기에 비례하여 결정 (최소 65, 최대 150)
-    double containerHeight = (buttonSize * 1.5).clamp(65.0, 150.0);
+    // 2026-12-07 사용자 지시 "하단 아이콘 지금의 1/2": 버튼·높이·간격 모두 sizeScale 배
+    double buttonSize = baseSize.clamp(minBtnSize, maxBtnSize) * sizeScale;
+
+    // 컨테이너 높이는 버튼 크기에 비례하여 결정 (예전 최소 65, 최대 150의 sizeScale 배)
+    double containerHeight = (buttonSize * 1.5).clamp(65.0 * sizeScale, 150.0 * sizeScale);
 
     return Center(
       child: Container(
@@ -61,7 +65,7 @@ class SetGroup extends StatelessWidget {
                 tooltip: "초기화",
                 textColor: theme.textColor,
               ),
-              const SizedBox(width: 30),
+              const SizedBox(width: 30 * sizeScale),
               ClayButton(
                 icon: isRunning ? Icons.pause_circle : Icons.play_circle,
                 baseColor: isRunning ? theme.accentColor.withAlpha(90) : theme.primaryColor.withAlpha(90),
@@ -71,7 +75,7 @@ class SetGroup extends StatelessWidget {
                 tooltip: isRunning ? "일시정지" : "시작",
                 textColor: theme.textColor,
               ),
-              const SizedBox(width: 30),
+              const SizedBox(width: 30 * sizeScale),
               ClayButton(
                 icon: isAlarmOn ? Icons.volume_up : Icons.volume_off,
                 baseColor: isAlarmOn ? theme.primaryColor.withAlpha(90) : theme.backgroundColor.withAlpha(90),
