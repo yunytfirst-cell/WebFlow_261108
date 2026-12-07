@@ -91,7 +91,15 @@ void main() {
   });
 
   test('창문 비율은 사진과 같고 영상 확장자만 재생한다', () {
-    expect(TripWindow.aspectRatio, closeTo(517 / 625, 1e-9));
+    expect(TripWindow.aspectRatio, closeTo(717 / 851, 1e-9));
+    // 유리 구멍: 가운데 높이에선 좌우 끝까지, 위·아래 곡선에선 안으로 들어간다
+    expect(TripWindow.glassInsetAt(400), 0);
+    expect(TripWindow.glassInsetAt(150), greaterThan(0));
+    expect(TripWindow.glassInsetAt(700), greaterThan(0));
+    final path = TripWindow.glassPath(TripWindow.imageWidth);
+    expect(path.contains(const Offset(340, 400)), isTrue);
+    expect(path.contains(const Offset(40, 400)), isFalse); // 액자 위
+    expect(path.contains(const Offset(340, 60)), isFalse); // 블라인드 위
     expect(TripWindow.isVideo('a/b.MP4'), isTrue);
     expect(TripWindow.isVideo('a/b.png'), isFalse);
   });
