@@ -18,8 +18,8 @@ class DailyScheduleBox extends StatelessWidget {
   /// (v1.16.9 사용자 지시 "스케줄도 하단 아이콘과 같이 플레이 시 25% 밝기, 글자는 80%, 마우스 올리면 밝게").
   final bool dimmed;
 
-  /// 재생 중 바탕·테두리·색 칸 밝기
-  static const double playingBoxOpacity = 0.25;
+  /// 재생 중 바탕·테두리·색 칸 밝기 (v1.16.9 0.25 → v1.16.16 사용자 지시 "글자·숫자·× 빼고 배경 지금보다 어둡게", 선택 12%)
+  static const double playingBoxOpacity = 0.12;
 
   /// 재생 중 글자·× 밝기
   static const double playingTextOpacity = 0.8;

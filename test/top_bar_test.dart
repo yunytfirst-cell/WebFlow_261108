@@ -379,7 +379,7 @@ void main() {
 
   // Daily 스케줄 표시바는 목표·STEP 바와 같은 폭, 현재 시간은 왼쪽 끝
   // v1.16.9 사용자 지시: 재생 중 Daily 박스 25%, 글자 80%, 마우스 올리면 밝게
-  testWidgets('재생 중 Daily 박스는 바탕 25%·글자 80%, 마우스를 올리면 원래 밝기', (tester) async {
+  testWidgets('재생 중 Daily 박스는 바탕 12%·글자 80%, 마우스를 올리면 원래 밝기', (tester) async {
     tester.view.physicalSize = const Size(1280, 800);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
