@@ -591,6 +591,15 @@ class _MainAreaState extends State<MainArea> with WindowListener {
     });
   }
 
+  /// 모바일 영역 비율 (가로/세로). v1.16.1 사용자 선택 "세로 9:16".
+  static const double _mobileAspect = 9 / 16;
+
+  /// 화면 가운데 모바일 영역 폭 = 높이 × 9/16, 창이 더 좁으면 창 폭.
+  double _mobileAreaWidth(BoxConstraints c) {
+    final w = c.maxHeight * _mobileAspect;
+    return w < c.maxWidth ? w : c.maxWidth;
+  }
+
   void _toggleTheme() {
     setState(
       () => _currentThemeMode = AppThemeMode
@@ -641,136 +650,173 @@ class _MainAreaState extends State<MainArea> with WindowListener {
                 SafeArea(
                   // 2026-12-07 사용자 지시(모든 모드): 컨트롤 아이콘 = 왼쪽 세로 줄, 화면 맨 위 첫 번째.
                   // 나머지(Daily·목표·STEP·본문·하단 버튼)는 그 오른쪽에 쌓아 겹치지 않는다.
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      ControlColumn(
-                        iconSize: ControlColumn.iconSizeFor(screenSize),
-                        onDailyPressed: _openDailyScheduleDialog,
-                        onMemoPressed: _openVirtualNotepad,
-                        onToggleSiderbar: () => setState(() {
-                          _showSidebar = !_showSidebar;
-                          if (_showSidebar) {
-                            _awarenessSidebarOnTop = false;
-                          }
-                        }),
-                        onToggleAwarenessSidebar: () => setState(() {
-                          _showAwarenessSidebar = !_showAwarenessSidebar;
-                          if (_showAwarenessSidebar) {
-                            _awarenessSidebarOnTop = true;
-                          }
-                        }),
-                        onSettingsPressed: _showTimeEditDialog,
-                        onToggleTheme: _toggleTheme,
-                        onToggleDisplayMode: _toggleDisplayMode,
-                        currentModeName: _currentMode.name,
-                        theme: _currentTheme,
-                      ),
-                      Expanded(
-                        child: LayoutBuilder(
-                          builder: (context, area) {
-                            final double barMaxWidth =
-                                area.maxWidth / TopBar.displayScale;
-                            // Trip 모드: 목표·FINISH 2줄 없음 → 비운 높이만큼 창문 액자가 커진다
-                            final bool showGoalBars =
-                                _currentMode != DisplayMode.trip;
-                            return Column(
-                              children: [
-                                // 상부 표시부 2/3 축소 (2026-12-07). 높이는 보이는 것만큼(Daily 유무, Trip 여부)
-                                ScaledArea(
-                                  scale: TopBar.displayScale,
-                                  unscaledHeight: TopBar.heightFor(
-                                    barMaxWidth,
-                                    screenSize.height,
-                                    showDailyScheduleBox: _showDailyScheduleBox,
-                                    showGoalBars: showGoalBars,
-                                  ),
-                                  child: TopBar(
-                                    selectedSubGoal: _selectedSubGoal,
-                                    sidebarGoals: _mainFromAwareness
-                                        ? _awarenessItems
-                                        : _sidebarGoals,
-                                    scrollController: _subGoalScrollController,
-                                    maxWidth: barMaxWidth,
-                                    maxHeight: screenSize.height,
-                                    onClose: () =>
-                                        setState(() => _selectedSubGoal = ""),
-                                    theme: _currentTheme,
-                                    sidebarTitle: _sidebarTitle,
-                                    showGoalBars: showGoalBars,
-                                    showDailyScheduleBox: _showDailyScheduleBox,
-                                    dailySchedule: _dailySchedule,
-                                    currentTime: _currentTime,
-                                    onCloseDailyScheduleBox: () => setState(
-                                      () => _showDailyScheduleBox = false,
-                                    ),
-                                    onOpenDailyScheduleEditor:
-                                        _openDailyScheduleDialog,
-                                  ),
-                                ),
-                                Expanded(
-                                  child: AnimatedSwitcher(
-                                    duration: const Duration(milliseconds: 500),
-                                    child: _buildModeContent(constraints),
-                                  ),
-                                ),
-                                ValueListenableBuilder<int>(
-                                  valueListenable: _currentSecondsNotifier,
-                                  builder: (context, seconds, _) =>
-                                      ValueListenableBuilder<bool>(
-                                        valueListenable: _isRunningNotifier,
-                                        builder: (context, isRunning, _) {
-                                          if (_currentMode ==
-                                                  DisplayMode.slim &&
-                                              (_sessionStartTimeInSeconds -
-                                                      seconds >=
-                                                  60) &&
-                                              isRunning) {
-                                            return const SizedBox.shrink();
-                                          }
-                                          return SetGroup(
-                                            isRunning: isRunning,
-                                            onToggle: () {
-                                              if (seconds <= 0) {
-                                                _currentSecondsNotifier.value =
-                                                    _maxSeconds;
-                                                setState(
-                                                  () => _clickMarkers = [],
-                                                );
-                                              }
-                                              _isRunningNotifier.value =
-                                                  !_isRunningNotifier.value;
-                                              if (!_isRunningNotifier.value)
-                                                _finalizeAndSync();
-                                            },
-                                            onReset: _resetTimer,
-                                            isAlarmOn: _isAlarmOn,
-                                            onToggleSound: _toggleVideoSound,
-                                            theme: _currentTheme,
-                                            screenMaxHeight:
-                                                constraints.maxHeight,
-                                            screenMaxWidth:
-                                                constraints.maxWidth,
-                                            progress: _maxSeconds > 0
-                                                ? ((_maxSeconds - seconds) /
-                                                          _maxSeconds)
-                                                      .clamp(0.0, 1.0)
-                                                : 0.0,
-                                            playScale:
-                                                _currentMode == DisplayMode.trip
-                                                ? SetGroup.tripPlayScale
-                                                : 1.0,
-                                          );
-                                        },
+                  // v1.16.1 사용자 지시: 화면 가운데 세로 9:16 모바일 영역 안에 배치한다.
+                  // 아이콘 줄은 영역 왼쪽(좌측 끝으로 보내지 않음), Daily·목표는 그 바로 옆,
+                  // 본문(액자)·하단 버튼은 좌우 같은 여백 → 가운데가 화면 정중앙.
+                  child: Center(
+                    child: SizedBox(
+                      width: _mobileAreaWidth(constraints),
+                      child: Stack(
+                        children: [
+                          Positioned.fill(
+                            child: LayoutBuilder(
+                              builder: (context, area) {
+                                final double colW = ControlColumn.outerWidthFor(
+                                  ControlColumn.iconSizeFor(screenSize),
+                                );
+                                final double barMaxWidth =
+                                    (area.maxWidth - colW) /
+                                    TopBar.displayScale;
+                                // Trip 모드: 목표·FINISH 2줄 없음 → 비운 높이만큼 창문 액자가 커진다
+                                final bool showGoalBars =
+                                    _currentMode != DisplayMode.trip;
+                                return Column(
+                                  children: [
+                                    // 상부 표시부 2/3 축소 (2026-12-07). 높이는 보이는 것만큼(Daily 유무, Trip 여부)
+                                    Padding(
+                                      padding: EdgeInsets.only(left: colW),
+                                      child: ScaledArea(
+                                        scale: TopBar.displayScale,
+                                        unscaledHeight: TopBar.heightFor(
+                                          barMaxWidth,
+                                          screenSize.height,
+                                          showDailyScheduleBox:
+                                              _showDailyScheduleBox,
+                                          showGoalBars: showGoalBars,
+                                        ),
+                                        child: TopBar(
+                                          selectedSubGoal: _selectedSubGoal,
+                                          sidebarGoals: _mainFromAwareness
+                                              ? _awarenessItems
+                                              : _sidebarGoals,
+                                          scrollController:
+                                              _subGoalScrollController,
+                                          maxWidth: barMaxWidth,
+                                          maxHeight: screenSize.height,
+                                          onClose: () => setState(
+                                            () => _selectedSubGoal = "",
+                                          ),
+                                          theme: _currentTheme,
+                                          sidebarTitle: _sidebarTitle,
+                                          showGoalBars: showGoalBars,
+                                          showDailyScheduleBox:
+                                              _showDailyScheduleBox,
+                                          dailySchedule: _dailySchedule,
+                                          currentTime: _currentTime,
+                                          onCloseDailyScheduleBox: () =>
+                                              setState(
+                                                () => _showDailyScheduleBox =
+                                                    false,
+                                              ),
+                                          onOpenDailyScheduleEditor:
+                                              _openDailyScheduleDialog,
+                                        ),
                                       ),
-                                ),
-                                SizedBox(height: constraints.maxHeight * 0.02),
-                              ],
-                            );
-                          },
-                        ),
+                                    ),
+                                    Expanded(
+                                      child: Padding(
+                                        padding: EdgeInsets.symmetric(
+                                          horizontal: colW,
+                                        ),
+                                        child: AnimatedSwitcher(
+                                          duration: const Duration(
+                                            milliseconds: 500,
+                                          ),
+                                          child: _buildModeContent(constraints),
+                                        ),
+                                      ),
+                                    ),
+                                    ValueListenableBuilder<int>(
+                                      valueListenable: _currentSecondsNotifier,
+                                      builder: (context, seconds, _) =>
+                                          ValueListenableBuilder<bool>(
+                                            valueListenable: _isRunningNotifier,
+                                            builder: (context, isRunning, _) {
+                                              if (_currentMode ==
+                                                      DisplayMode.slim &&
+                                                  (_sessionStartTimeInSeconds -
+                                                          seconds >=
+                                                      60) &&
+                                                  isRunning) {
+                                                return const SizedBox.shrink();
+                                              }
+                                              return SetGroup(
+                                                isRunning: isRunning,
+                                                onToggle: () {
+                                                  if (seconds <= 0) {
+                                                    _currentSecondsNotifier
+                                                            .value =
+                                                        _maxSeconds;
+                                                    setState(
+                                                      () => _clickMarkers = [],
+                                                    );
+                                                  }
+                                                  _isRunningNotifier.value =
+                                                      !_isRunningNotifier.value;
+                                                  if (!_isRunningNotifier.value)
+                                                    _finalizeAndSync();
+                                                },
+                                                onReset: _resetTimer,
+                                                isAlarmOn: _isAlarmOn,
+                                                onToggleSound:
+                                                    _toggleVideoSound,
+                                                theme: _currentTheme,
+                                                screenMaxHeight:
+                                                    constraints.maxHeight,
+                                                screenMaxWidth:
+                                                    constraints.maxWidth,
+                                                progress: _maxSeconds > 0
+                                                    ? ((_maxSeconds - seconds) /
+                                                              _maxSeconds)
+                                                          .clamp(0.0, 1.0)
+                                                    : 0.0,
+                                                playScale:
+                                                    _currentMode ==
+                                                        DisplayMode.trip
+                                                    ? SetGroup.tripPlayScale
+                                                    : 1.0,
+                                              );
+                                            },
+                                          ),
+                                    ),
+                                    SizedBox(
+                                      height: constraints.maxHeight * 0.02,
+                                    ),
+                                  ],
+                                );
+                              },
+                            ),
+                          ),
+                          Positioned(
+                            top: 0,
+                            left: 0,
+                            bottom: 0,
+                            child: ControlColumn(
+                              iconSize: ControlColumn.iconSizeFor(screenSize),
+                              onDailyPressed: _openDailyScheduleDialog,
+                              onMemoPressed: _openVirtualNotepad,
+                              onToggleSiderbar: () => setState(() {
+                                _showSidebar = !_showSidebar;
+                                if (_showSidebar) {
+                                  _awarenessSidebarOnTop = false;
+                                }
+                              }),
+                              onToggleAwarenessSidebar: () => setState(() {
+                                _showAwarenessSidebar = !_showAwarenessSidebar;
+                                if (_showAwarenessSidebar) {
+                                  _awarenessSidebarOnTop = true;
+                                }
+                              }),
+                              onSettingsPressed: _showTimeEditDialog,
+                              onToggleTheme: _toggleTheme,
+                              onToggleDisplayMode: _toggleDisplayMode,
+                              currentModeName: _currentMode.name,
+                              theme: _currentTheme,
+                            ),
+                          ),
+                        ],
                       ),
-                    ],
+                    ),
                   ),
                 ),
                 // 겹칠 때 마지막으로 조작한 패널이 위에 보이도록 나중에 그린다.

@@ -14,11 +14,12 @@ description: Flow 메인 화면 왼쪽 세로 컨트롤 아이콘(ControlColumn,
 ## 화면 배치 (2026-12-07 사용자 지시, v1.16.0, 모든 모드)
 - 사용자 지시: "상단 아이콘 수평열을 수직으로 배치, 컨트롤 라인 아이콘은 항상 위에(= 메인화면 위쪽 1번째, 겹쳐 보이면 안 됨), Daily 박스가 있을 때·없을 때 오토레이아웃". 질문 답: "아이콘을 왼쪽 세로 줄로, 모든 모드".
   - "항상 위에"를 처음엔 '창문 앞에 겹쳐 그리기'로 물었는데 아니었다. **사용자의 '위'는 화면 배치 순서(맨 위 첫 자리)일 수 있다 → 겹침(z순서)으로 짐작하지 말고 선택지에 둘 다 넣는다.**
-- main.dart: `SafeArea > Row(start)[ ControlColumn, Expanded(LayoutBuilder > Column[ ScaledArea(TopBar), Expanded(모드 화면), SetGroup, 아래 여백 ]) ]`. 예전처럼 TopBar를 Positioned로 겹쳐 그리고 본문을 SizedBox로 내리지 않는다 → 높이가 바뀌면 본문이 저절로 따라간다.
+- main.dart(v1.16.0): `SafeArea > Row(start)[ ControlColumn, Expanded(...) ]` → v1.16.1부터 모바일 영역 Stack(`flow-display-modes` '모바일 영역'). 예전처럼 TopBar를 Positioned로 겹쳐 그리고 본문을 SizedBox로 내리지 않는다 → 높이가 바뀌면 본문이 저절로 따라간다.
 - **ControlColumn** (`lib/widgets/control_column.dart`): 순서 − 접기 · Daily(`calendar_today_rounded`) · 알아차림(`psychology_outlined`) · 모드(`dashboard_customize`+이름) ‖ 큰 간격 ‖ 테마(`palette_outlined`) · 메모(원) · 끝장 리스트(원) · 설정(원).
   - 크기 `iconSizeFor(screen)` = 예전 가로 줄 규칙 그대로: min((폭/(2/3)−40).clamp(200,800), 24+(높이×0.25).clamp(90,165)) × 0.28 × 2/3 × 2/3.
   - 간격 = 지름 × `gapRatio` 0.34(예전 12/35), 모드·테마 사이 = 지름 × `modeThemeGapRatio` 2(예전 70/35, 줄이지 않는다). 바깥 여백 지름 × `edgeGapRatio` 0.3.
-  - 열 폭 = 지름 × `widthRatio` 2.6 고정. 모드 버튼은 `SizedBox(열 폭) > FittedBox(scaleDown)`라 TRIP·TIMELINE 등 이름이 바뀌어도 열 폭(=오른쪽 화면 폭)이 그대로다. `outerWidthFor(지름)` = 여백 포함 폭.
+  - **8개 모두 같은 크기 원형**(v1.16.1 사용자 지시 "아이콘 모양 원형으로 모두 동일", "기존 아이콘 유지"): 모두 `isCircle: true`, 아이콘은 예전 그대로. 모드 버튼은 글자 없이 아이콘만, 툴팁 `모드: TRIP`. 열 폭 = 지름(`widthRatio` 1). `outerWidthFor(지름)` = 여백 포함 폭.
+  - 위치: 화면 가운데 9:16 모바일 영역의 왼쪽(창 맨 왼쪽 끝이 아님, v1.16.1). 배치 구조는 `flow-display-modes`의 '모바일 영역'.
   - 창이 낮으면 `FittedBox(scaleDown, topCenter)`로 열 전체를 줄인다(auto_layout_test가 800×400까지 설정 아이콘이 창 안인지 본다).
   - − 접기: `Visibility(maintainSize…)`로 자리는 두고 숨긴다(− 위치 그대로, 2026-11-24 규칙 유지).
 - **TopBar** (`lib/widgets/top_bar.dart`)는 아이콘 없이 위에서부터 `Column[ Daily 박스(있을 때) → 12 → 목표 박스 → 10 → STEP 박스 ]`, 위 여백 `topGap 24`, 아래 `bottomGap 8`.

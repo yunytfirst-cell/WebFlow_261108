@@ -41,9 +41,8 @@ class ControlColumn extends StatefulWidget {
   /// 모드·테마 사이 큰 간격 (버튼 지름 대비). 예전 70 / 35 = 2.
   static const double modeThemeGapRatio = 2.0;
 
-  /// 열 폭 = 버튼 지름 × 이 값. 모드 버튼(아이콘+글자)이 이 폭 안에서 줄어든다.
-  /// 모드 이름이 바뀌어도 열 폭(= 나머지 화면 폭)이 그대로다.
-  static const double widthRatio = 2.6;
+  /// 열 폭 = 버튼 지름 × 이 값. v1.16.1부터 모든 버튼이 같은 원형이라 지름과 같다.
+  static const double widthRatio = 1.0;
 
   /// 화면 왼쪽·위 여백 (버튼 지름 대비)
   static const double edgeGapRatio = 0.3;
@@ -90,28 +89,25 @@ class _ControlColumnState extends State<ControlColumn> {
       IconData icon,
       VoidCallback? onPressed,
       String tooltip,
-      Color color, {
-      bool circle = false,
-    }) => ClayButton(
+      Color color,
+    ) => ClayButton(
       icon: icon,
       onPressed: onPressed,
       tooltip: tooltip,
       size: s,
       baseColor: color,
-      isCircle: circle,
+      isCircle: true,
       textColor: t.textColor,
     );
 
     final column = Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        ClayButton(
-          icon: _expanded ? Icons.remove : Icons.add,
-          onPressed: () => setState(() => _expanded = !_expanded),
-          tooltip: _expanded ? "컨트롤 접기" : "컨트롤 펼치기",
-          size: s,
-          baseColor: t.primaryColor,
-          textColor: t.textColor,
+        button(
+          _expanded ? Icons.remove : Icons.add,
+          () => setState(() => _expanded = !_expanded),
+          _expanded ? "컨트롤 접기" : "컨트롤 펼치기",
+          t.primaryColor,
         ),
         for (final w in [
           gap,
@@ -129,20 +125,12 @@ class _ControlColumnState extends State<ControlColumn> {
             t.primaryColor,
           ),
           gap,
-          SizedBox(
-            width: colWidth,
-            height: s,
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              child: ClayButton(
-                icon: Icons.dashboard_customize,
-                label: widget.currentModeName.toUpperCase(),
-                onPressed: widget.onToggleDisplayMode,
-                size: s,
-                baseColor: t.backgroundColor,
-                textColor: t.textColor,
-              ),
-            ),
+          // v1.16.1 사용자 지시 "아이콘 모두 같은 원형": 모드 버튼도 아이콘만, 이름은 툴팁
+          button(
+            Icons.dashboard_customize,
+            widget.onToggleDisplayMode,
+            "모드: ${widget.currentModeName.toUpperCase()}",
+            t.backgroundColor,
           ),
           SizedBox(height: s * ControlColumn.modeThemeGapRatio),
           button(
@@ -152,20 +140,13 @@ class _ControlColumnState extends State<ControlColumn> {
             t.accentColor,
           ),
           gap,
-          button(
-            Icons.edit,
-            widget.onMemoPressed,
-            "메모장",
-            t.primaryColor,
-            circle: true,
-          ),
+          button(Icons.edit, widget.onMemoPressed, "메모장", t.primaryColor),
           gap,
           button(
             Icons.app_registration_rounded,
             widget.onToggleSiderbar,
             "끝장 리스트",
             t.backgroundColor,
-            circle: true,
           ),
           gap,
           button(
@@ -173,7 +154,6 @@ class _ControlColumnState extends State<ControlColumn> {
             widget.onSettingsPressed,
             "설정",
             t.accentColor,
-            circle: true,
           ),
         ])
           _keep(w),

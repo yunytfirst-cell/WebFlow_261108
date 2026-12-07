@@ -11,6 +11,9 @@ class TripWindow extends StatefulWidget {
   final String videoPath;
   final double width;
 
+  /// 높이. 없으면 원래 비율. 주면 액자를 세로로 늘려 그린다(v1.16.1 사용자 지시 "액자 위·아래로 더 늘려라").
+  final double? height;
+
   /// 값이 바뀌면 영상 재생기를 새로 만들고 보던 위치부터 잇는다
   /// (다른 모니터로 옮기면 video_player_win 영상이 멈추는 문제, MonitorTracker).
   final int reloadToken;
@@ -25,6 +28,7 @@ class TripWindow extends StatefulWidget {
     super.key,
     required this.videoPath,
     required this.width,
+    this.height,
     this.reloadToken = 0,
     this.playing = true,
     this.restartToken = 0,
@@ -35,7 +39,8 @@ class TripWindow extends StatefulWidget {
   // 가장자리를 검정으로 어둡게 해 assets/images/trip_window_frame.png를 만든다.
   // 아래 구멍 수치는 그 스크립트와 **반드시 같아야** 한다(원본 픽셀 기준).
   static const String frameAsset = 'assets/images/trip_window_frame.png';
-  static const double imageWidth = 717, imageHeight = 851;
+  // 좌우 대칭 액자(v1.16.1): 유리 가운데 기준으로 폭 L+R = 684 (make_frame.py)
+  static const double imageWidth = 684, imageHeight = 851;
   static const double aspectRatio = imageWidth / imageHeight;
   static const double glassLeft = 103, glassRight = 581;
   static const double glassTop = 107; // 블라인드 아래 끝 (위쪽은 여기서 자른다)
@@ -44,7 +49,11 @@ class TripWindow extends StatefulWidget {
   static const double bottomRadius = 215, bottomCurveStartY = 551;
   static const double glassGrow = 3; // 구멍을 바깥으로 넓힌 픽셀
 
-  static const List<Color> skyColors = [Color(0xFFAFC0CA), Color(0xFFE9C9A6), Color(0xFFF2C49A)];
+  static const List<Color> skyColors = [
+    Color(0xFFAFC0CA),
+    Color(0xFFE9C9A6),
+    Color(0xFFF2C49A),
+  ];
   static const List<double> skyStops = [0.0, 0.55, 1.0];
 
   /// 원본 픽셀 y에서 유리 좌우가 안으로 들어간 양.
@@ -55,25 +64,28 @@ class TripWindow extends StatefulWidget {
     }
     if (y > bottomCurveStartY) {
       final d = y - bottomCurveStartY;
-      return bottomRadius - math.sqrt(math.max(bottomRadius * bottomRadius - d * d, 0));
+      return bottomRadius -
+          math.sqrt(math.max(bottomRadius * bottomRadius - d * d, 0));
     }
     return 0;
   }
 
-  /// 창 폭 [w]일 때 유리 구멍 경로 (영상을 이 모양으로 자른다).
-  static Path glassPath(double w) {
+  /// 창 폭 [w](높이 [h], 없으면 원래 비율)일 때 유리 구멍 경로 (영상을 이 모양으로 자른다).
+  /// v1.16.1부터 액자를 세로로만 늘릴 수 있어 가로·세로 배율을 따로 쓴다.
+  static Path glassPath(double w, [double? h]) {
     final s = w / imageWidth;
+    final sy = (h ?? w / aspectRatio) / imageHeight;
     final left = <Offset>[], right = <Offset>[];
     for (double y = glassTop; y <= glassBottom; y += 2) {
       final k = glassInsetAt(y);
       if (glassLeft + k > glassRight - k) break;
-      left.add(Offset((glassLeft + k - glassGrow) * s, y * s));
-      right.add(Offset((glassRight - k + glassGrow) * s, y * s));
+      left.add(Offset((glassLeft + k - glassGrow) * s, y * sy));
+      right.add(Offset((glassRight - k + glassGrow) * s, y * sy));
     }
     return Path()
-      ..moveTo(left.first.dx, (glassTop - glassGrow) * s)
+      ..moveTo(left.first.dx, (glassTop - glassGrow) * sy)
       ..addPolygon([...left, ...right.reversed], false)
-      ..lineTo(right.first.dx, (glassTop - glassGrow) * s)
+      ..lineTo(right.first.dx, (glassTop - glassGrow) * sy)
       ..close();
   }
 
@@ -179,7 +191,7 @@ class _TripWindowState extends State<TripWindow> {
   @override
   Widget build(BuildContext context) {
     final w = widget.width;
-    final h = w / TripWindow.aspectRatio;
+    final h = widget.height ?? w / TripWindow.aspectRatio;
     return SizedBox(
       key: const ValueKey('tripWindow'),
       width: w,
@@ -201,7 +213,7 @@ class _TripWindowState extends State<TripWindow> {
 
 class _GlassClipper extends CustomClipper<Path> {
   @override
-  Path getClip(Size size) => TripWindow.glassPath(size.width);
+  Path getClip(Size size) => TripWindow.glassPath(size.width, size.height);
 
   @override
   bool shouldReclip(_GlassClipper oldClipper) => false;

@@ -37,7 +37,7 @@ void main() {
         find.byTooltip('컨트롤 접기'),
         find.byTooltip('Daily 스케줄'),
         find.byTooltip('알아차림'),
-        find.ancestor(of: find.text(mode.toUpperCase()), matching: find.byType(ClayButton)),
+        find.byTooltip('모드: ${mode.toUpperCase()}'),
         find.byTooltip(RegExp('^테마')),
         find.byTooltip('메모장'),
         find.byTooltip('끝장 리스트'),
@@ -45,6 +45,14 @@ void main() {
       ];
       // 위에서 아래로 차례대로, 모두 같은 열(가운데 x 같음)
       final x = tester.getCenter(order.first).dx;
+      // v1.16.1 사용자 지시: 8개 모두 같은 크기 원형, 모드 이름 글자 없음
+      expect(find.text(mode.toUpperCase()), findsNothing);
+      final first = tester.getSize(order.first);
+      for (final b in order) {
+        expect(tester.getSize(b), first);
+        expect(tester.widget<ClayButton>(find.ancestor(of: b, matching: find.byType(ClayButton)).first).isCircle, isTrue);
+      }
+      expect(first.width, moreOrLessEquals(first.height));
       for (var i = 1; i < order.length; i++) {
         expect(tester.getRect(order[i]).top,
             greaterThan(tester.getRect(order[i - 1]).bottom - 0.5),

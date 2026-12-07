@@ -96,8 +96,27 @@ void main() {
     expect(SetGroup.sizeScale, 0.5);
   });
 
+  // v1.16.1 사용자 지시 "액자를 위·아래로 더 늘려라"(세로로만): 폭은 그대로, 높이는 남는 세로를 채운다
+  test('창문은 세로로만 늘어난다 (최대 maxStretch배)', () {
+    const space = Size(500, 900);
+    final w = TripModeView.windowWidthFor(space);
+    final natural = w / TripWindow.aspectRatio;
+    final h = TripModeView.windowHeightFor(space);
+    expect(w, closeTo(500 * TripModeView.fillRatio, 1e-6));
+    expect(h, greaterThan(natural));
+    expect(h, lessThanOrEqualTo(natural * TripModeView.maxStretch + 1e-6));
+    expect(h, lessThanOrEqualTo(900 * TripModeView.fillRatio + 1e-6));
+    // 공간이 넓적하면 원래 비율 그대로
+    expect(TripModeView.windowHeightFor(const Size(1600, 600)),
+        closeTo(TripModeView.windowWidthFor(const Size(1600, 600)) / TripWindow.aspectRatio, 1e-6));
+    // 세로로 늘려도 유리 경로가 창 안에 있다
+    final b = TripWindow.glassPath(w, h).getBounds();
+    expect(b.bottom, lessThanOrEqualTo(h));
+    expect(b.bottom, greaterThan(natural * 0.9));
+  });
+
   test('창문 비율은 사진과 같고 영상 확장자만 재생한다', () {
-    expect(TripWindow.aspectRatio, closeTo(717 / 851, 1e-9));
+    expect(TripWindow.aspectRatio, closeTo(684 / 851, 1e-9));
     // 유리 구멍: 가운데 높이에선 좌우 끝까지, 위·아래 곡선에선 안으로 들어간다
     expect(TripWindow.glassInsetAt(400), 0);
     expect(TripWindow.glassInsetAt(150), greaterThan(0));
