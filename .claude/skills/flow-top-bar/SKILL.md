@@ -17,10 +17,11 @@ description: Flow 메인 화면 왼쪽 세로 컨트롤 아이콘(ControlColumn,
 - main.dart(v1.16.0): `SafeArea > Row(start)[ ControlColumn, Expanded(...) ]` → v1.16.1부터 모바일 영역 Stack(`flow-display-modes` '모바일 영역'). 예전처럼 TopBar를 Positioned로 겹쳐 그리고 본문을 SizedBox로 내리지 않는다 → 높이가 바뀌면 본문이 저절로 따라간다.
 - **ControlColumn** (`lib/widgets/control_column.dart`): 순서 − 접기 · Daily(`calendar_today_rounded`) · 알아차림(`psychology_outlined`) · 모드(`dashboard_customize`+이름) ‖ 큰 간격 ‖ 테마(`palette_outlined`) · 메모(원) · 끝장 리스트(원) · 설정(원).
   - 크기 `iconSizeFor(screen)` = 예전 가로 줄 규칙 그대로: min((폭/(2/3)−40).clamp(200,800), 24+(높이×0.25).clamp(90,165)) × 0.28 × 2/3 × 2/3.
-  - 간격 = 지름 × `gapRatio` 0.34(예전 12/35), 모드·테마 사이 = 지름 × `modeThemeGapRatio` 2(예전 70/35, 줄이지 않는다). 바깥 여백 지름 × `edgeGapRatio` 0.3.
+  - 간격 = 지름 × `gapRatio` 0.34(예전 12/35), **모든 아이콘 사이 같은 간격**(v1.16.3 사용자 지시 "접기버튼 리스트 공간 제거", 2번째 캡처에 X 표시 → 예전 '모드·테마 사이 70, 줄이지 않는다' 규칙과 `modeThemeGapRatio`를 없앴다). 바깥 여백 지름 × `edgeGapRatio` 0.3.
+  - **접기(−/+) 버튼 = 열 맨 아래**(v1.16.3 사용자 지시 "접기버튼 밑으로 이동" + 선택 "화면 맨 아래 왼쪽"): `Padding > SizedBox(열 폭) > Column[ Expanded(FittedBox(scaleDown, topCenter, 아이콘 7개)), 간격, 접기 버튼 ]`. 아이콘 순서 Daily·알아차림·모드·테마·메모·끝장·설정 → (빈 공간) → 접기. 접어도 7개는 자리를 지키며 숨고 접기 버튼 위치는 그대로.
   - **8개 모두 같은 크기 원형**(v1.16.1 사용자 지시 "아이콘 모양 원형으로 모두 동일", "기존 아이콘 유지"): 모두 `isCircle: true`, 아이콘은 예전 그대로. 모드 버튼은 글자 없이 아이콘만, 툴팁 `모드: TRIP`. 열 폭 = 지름(`widthRatio` 1). `outerWidthFor(지름)` = 여백 포함 폭.
   - 위치: 화면 가운데 9:16 모바일 영역의 왼쪽(창 맨 왼쪽 끝이 아님, v1.16.1). 배치 구조는 `flow-display-modes`의 '모바일 영역'.
-  - 창이 낮으면 `FittedBox(scaleDown, topCenter)`로 열 전체를 줄인다(auto_layout_test가 800×400까지 설정 아이콘이 창 안인지 본다).
+  - 창이 낮으면 `FittedBox(scaleDown, topCenter)`로 위 아이콘 7개를 줄인다(auto_layout_test가 800×400까지 설정 아이콘이 창 안인지 본다).
   - − 접기: `Visibility(maintainSize…)`로 자리는 두고 숨긴다(− 위치 그대로, 2026-11-24 규칙 유지).
 - **TopBar** (`lib/widgets/top_bar.dart`)는 아이콘 없이 위에서부터 `Column[ Daily 박스(있을 때) → 12 → 목표 박스 → 10 → STEP 박스 ]`, 위 여백 `topGap 24`, 아래 `bottomGap 8`.
   - 높이 `TopBar.heightFor(maxWidth, maxHeight, showDailyScheduleBox:, showGoalBars:)` = 보이는 것만 더한다(Daily 76+12, 목표·STEP = 줄높이×2+10). main이 ScaledArea의 unscaledHeight로 쓴다.

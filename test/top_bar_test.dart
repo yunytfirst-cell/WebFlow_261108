@@ -33,8 +33,8 @@ void main() {
           ),
         ),
       );
+      // v1.16.3: 접기 버튼은 맨 아래, 나머지 7개는 같은 간격
       final order = [
-        find.byTooltip('컨트롤 접기'),
         find.byTooltip('Daily 스케줄'),
         find.byTooltip('알아차림'),
         find.byTooltip('모드: ${mode.toUpperCase()}'),
@@ -42,6 +42,7 @@ void main() {
         find.byTooltip('메모장'),
         find.byTooltip('끝장 리스트'),
         find.byTooltip('설정'),
+        find.byTooltip('컨트롤 접기'),
       ];
       // 위에서 아래로 차례대로, 모두 같은 열(가운데 x 같음)
       final x = tester.getCenter(order.first).dx;
@@ -53,6 +54,17 @@ void main() {
         expect(tester.widget<ClayButton>(find.ancestor(of: b, matching: find.byType(ClayButton)).first).isCircle, isTrue);
       }
       expect(first.width, moreOrLessEquals(first.height));
+      // 아이콘 7개 사이 간격이 모두 같다 (모드·테마 사이 큰 간격 없음)
+      final gaps = [
+        for (var i = 1; i < 7; i++)
+          tester.getRect(order[i]).top - tester.getRect(order[i - 1]).bottom,
+      ];
+      for (final g in gaps) {
+        expect(g, moreOrLessEquals(gaps.first, epsilon: 0.5));
+      }
+      // 접기 버튼은 화면(열) 맨 아래
+      expect(tester.getRect(order.last).bottom,
+          moreOrLessEquals(800 - ControlColumn.iconSizeFor(const Size(1280, 800)) * ControlColumn.edgeGapRatio, epsilon: 1));
       for (var i = 1; i < order.length; i++) {
         expect(tester.getRect(order[i]).top,
             greaterThan(tester.getRect(order[i - 1]).bottom - 0.5),

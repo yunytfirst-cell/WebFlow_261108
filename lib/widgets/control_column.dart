@@ -38,9 +38,6 @@ class ControlColumn extends StatefulWidget {
   /// 버튼 사이 간격 (버튼 지름 대비). 예전 가로 줄 12 / 아이콘 35 ≈ 0.34.
   static const double gapRatio = 0.34;
 
-  /// 모드·테마 사이 큰 간격 (버튼 지름 대비). 예전 70 / 35 = 2.
-  static const double modeThemeGapRatio = 2.0;
-
   /// 열 폭 = 버튼 지름 × 이 값. v1.16.1부터 모든 버튼이 같은 원형이라 지름과 같다.
   static const double widthRatio = 1.0;
 
@@ -67,6 +64,7 @@ class ControlColumn extends StatefulWidget {
 class _ControlColumnState extends State<ControlColumn> {
   // 2026-11-24 사용자 지시: − 버튼으로 나머지 아이콘을 접고 펼친다 (앱 실행 중에만 기억).
   // 접어도 버튼 자리는 그대로 둬서 − 버튼 위치가 바뀌지 않는다.
+  // v1.16.3 사용자 지시 "접기 버튼 밑으로 이동"(선택: 화면 맨 아래 왼쪽): − 버튼은 열 맨 아래.
   bool _expanded = true;
 
   Widget _keep(Widget child) => Visibility(
@@ -103,14 +101,7 @@ class _ControlColumnState extends State<ControlColumn> {
     final column = Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        button(
-          _expanded ? Icons.remove : Icons.add,
-          () => setState(() => _expanded = !_expanded),
-          _expanded ? "컨트롤 접기" : "컨트롤 펼치기",
-          t.primaryColor,
-        ),
         for (final w in [
-          gap,
           button(
             Icons.calendar_today_rounded,
             widget.onDailyPressed,
@@ -132,7 +123,8 @@ class _ControlColumnState extends State<ControlColumn> {
             "모드: ${widget.currentModeName.toUpperCase()}",
             t.backgroundColor,
           ),
-          SizedBox(height: s * ControlColumn.modeThemeGapRatio),
+          // v1.16.3 사용자 지시 "리스트 공간 제거": 모드·테마 사이 큰 간격 없이 모두 같은 간격
+          gap,
           button(
             Icons.palette_outlined,
             widget.onToggleTheme,
@@ -160,14 +152,30 @@ class _ControlColumnState extends State<ControlColumn> {
       ],
     );
 
+    final toggle = button(
+      _expanded ? Icons.remove : Icons.add,
+      () => setState(() => _expanded = !_expanded),
+      _expanded ? "컨트롤 접기" : "컨트롤 펼치기",
+      t.primaryColor,
+    );
+
+    // 위: 아이콘 7개(창이 낮으면 줄어듦) · 아래 끝: 접기 버튼
     return Padding(
       padding: EdgeInsets.fromLTRB(edge, edge, edge, edge),
       child: SizedBox(
         width: colWidth,
-        child: FittedBox(
-          fit: BoxFit.scaleDown,
-          alignment: Alignment.topCenter,
-          child: SizedBox(width: colWidth, child: column),
+        child: Column(
+          children: [
+            Expanded(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.topCenter,
+                child: SizedBox(width: colWidth, child: column),
+              ),
+            ),
+            gap,
+            toggle,
+          ],
         ),
       ),
     );
