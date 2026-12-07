@@ -66,17 +66,18 @@ main.dart에서 trip은 `switch` 앞에서 `TripModeView`로 먼저 돌려준다
   - 그림자: 검정 0.30, 아래로 3, 흐림 8. 누르면 없앤다.
   - 변경 이력: v1.14.1에서 "글레스적용 빼기"로 예전 클레이 번짐(하얀 번짐 그림자)을 없앴다. 그 뒤 사용자가 "모든 아이콘에 버튼 글래스 효과 추가"를 요청해 반투명 유리로 다시 넣었다. 예전 하얀 번짐은 쓰지 않는다.
   - 배경색과 같은 색 버튼(TRIP 모드 버튼, 격자 아이콘)도 유리 하이라이트 덕분에 모양이 보인다.
-- **재생 버튼 = 물 차오르기 (v1.14.7, 모든 모드)**: SetGroup 가운데 버튼은 ClayButton이 아니라 `WaterFillButton`(lib/widgets/water_fill_button.dart, CustomPainter)이다. 시안 C안 "빛 링 + 기포".
-  - main.dart가 `progress = (_maxSeconds - 남은 초) / _maxSeconds`(0~1)를 SetGroup에 넘긴다. 시작 전·리셋 = 0(빈 버튼), 일시정지 = 그 높이 유지, 끝 = 가득.
-  - 안쪽 원에 아래부터 물(높이 = progress) + 수면 반사선, 바깥 링이 12시부터 시계 방향으로 progress만큼 빛남. 색 `WaterFillButton.colorAt(p)` = 초록 #22C55E → 노랑 #EAB308 → 빨강 #EF4444.
-  - 기포 3개는 **재생 중에만** AnimationController가 돈다(멈추면 stop = 실행 속도). 아이콘 = 흰 play_arrow_rounded / pause_rounded, 지름 × `iconRatio` 0.42.
+- **재생 버튼 = 예전 유리 버튼 + 물 채우기만 (v1.14.8, 모든 모드)**: SetGroup 가운데 버튼은 `WaterFillButton`(lib/widgets/water_fill_button.dart, StatelessWidget)이다.
+  - 구조: Stack[ 예전 `ClayButton`(아이콘 없이, 색·유리 효과·누름 그대로) → IgnorePointer(테두리 1px 안쪽 ClipOval > 아래 정렬 FractionallySizedBox(heightFactor = progress), 물 색 알파 0.85 + 흰 수면선) → IgnorePointer(예전 아이콘 play_circle/pause_circle, theme.textColor, 지름×0.45) ].
+  - main.dart가 `progress = (_maxSeconds - 남은 초) / _maxSeconds`(0~1)를 SetGroup에 넘긴다. 시작 전·리셋 = 0(물 없음), 일시정지 = 그 높이 유지, 끝 = 가득.
+  - 색 `WaterFillButton.colorAt(p)` = 초록 #22C55E → 노랑 #EAB308 → 빨강 #EF4444.
+  - **바깥 원형 진행 링(시계 카운터)·기포는 넣지 않는다** (v1.14.7 C안에 있던 것, v1.14.8 사용자 지시 "외곽 원형 시계 카운터 제외, 링 디자인도 제거해서 전의 버튼으로 복원하고 채우는 것만"). 애니메이션 컨트롤러 없음.
   - **Trip 모드만 재생 버튼 1.5배**: `SetGroup.playScale`에 `SetGroup.tripPlayScale = 1.5`(다른 모드 1). 컨테이너 높이가 재생 버튼보다 작으면 버튼 크기로 늘린다(FittedBox로 줄어들지 않게). 리셋·사운드는 그대로.
-  - 시안을 먼저 보여 줄 때: Design 캔버스 artifact에 움직이는 3안을 나란히 두고(데모 10/20/60초), 사용자가 고른 뒤 앱에 넣는다(2026-12-07 시안 페이지 https://claude.ai/artifact/7vHNriGaRBQxBiX8RAZQoi).
+  - 시안을 먼저 보여 줄 때: Design 캔버스 artifact에 움직이는 3안을 나란히 두고(데모 10/20/60초), 사용자가 고른 뒤 앱에 넣는다(2026-12-07 시안 페이지 https://claude.ai/artifact/7vHNriGaRBQxBiX8RAZQoi). **시안에 덧붙인 장식(링·기포)은 사용자가 원치 않을 수 있다** — 요청 핵심(물 채우기)만 넣고 장식은 따로 물어보는 편이 낫다.
 - 테스트에서 빈 `SizedBox`를 누르려면 GestureDetector에 `behavior: HitTestBehavior.opaque`를 줘야 한다(안 주면 눌리지 않아 테스트가 잘못 실패함).
 
 ## 테스트
 `test/trip_mode_test.dart`에서 확인하는 것: 모드 마지막이 trip인지, 창문이 보이고 원(touch_app)이 없는지, 창문을 누르면 카운트되는지, 비율·확장자, 저장/불러오기, 설정 버튼과 반영.
-`test/water_fill_button_test.dart`: 물 색 3단계, 재생 버튼이 WaterFillButton이고 누르면 onToggle, 재생 중 일시정지 아이콘, Trip 배율 1.5배.
+`test/water_fill_button_test.dart`: 물 색 3단계, 재생 버튼이 WaterFillButton이고 누르면 onToggle, 재생 중 pause_circle·CustomPaint(링) 없음·물 층 있음, Trip 배율 1.5배.
 
 ## 사용자 요청 기록
 - 2026-12-07: "Trip 모드 추가, Slim 모드의 원과 카운터 자리에 첨부 사진 같은 비행기 창, 설정에 TripView 영상 '여행배경' 버튼(PC배경과 같은 구조), 불러온 동영상을 창문 안에 보여줌" → v1.14.0. 하단 버튼·문구는 Slim과 똑같이 유지(사용자 선택).
@@ -86,4 +87,5 @@ main.dart에서 trip은 `switch` 앞에서 `TripModeView`로 먼저 돌려준다
 - 2026-12-07 (6차): "액자 이미지를 캡처해 쓰면 되지 않나, 차이가 심하다" → 원본 사진 717×851을 받아 PNG 액자로 바꿈 → v1.14.5.
 - 2026-12-07 (7차): "사각형 모서리 라운드 그라데이션, trip을 모드 1번으로" + 질문 답 "Trip으로 시작" → v1.14.6.
 - 2026-12-07 (8차, 사용자가 재생 버튼 안에 빨간 가로줄 그림): "trip에서 플레이를 누르면 설정 시간 카운터 시작, 플레이 버튼이 물이 차오르듯 색이 바뀌며 차오름, 시안 3개" → 움직이는 시안 페이지(A 물결/B 노을/C 빛 링+기포). 이어서 "C안 적용, 아이콘 1.5배" + 질문 답 "Trip 재생 버튼만 1.5배, C안은 모든 모드, 캡처 확인 생략" → v1.14.7.
+- 2026-12-07 (9차): "플레이 버튼 외곽 원형 시계 카운터 제외" + 질문 답 "링 디자인도 제거해서 전의 버튼으로 복원하고 채우는 것만 적용" → v1.14.8 (기포도 뺌).
 - 첨부 이미지는 첫 메시지에 안 붙고 다음 메시지로 올 수 있다. 없으면 먼저 말하고, 오면 그 모양에 맞춘다.

@@ -85,6 +85,8 @@ class SetGroup extends StatelessWidget {
                 isRunning: isRunning,
                 size: playSize, // 메인 버튼 (물 차오르기)
                 onPressed: onToggle,
+                baseColor: isRunning ? theme.accentColor.withAlpha(90) : theme.primaryColor.withAlpha(90),
+                iconColor: theme.textColor,
                 tooltip: isRunning ? "일시정지" : "시작",
               ),
               const SizedBox(width: 30 * sizeScale),

@@ -1,15 +1,20 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import 'clay_button.dart';
 
-/// 재생 버튼 — 물 차오르기 (2026-12-07 사용자 지시, 시안 C안 "빛 링 + 기포", v1.14.7).
-/// 타이머가 흐른 비율 [progress](0~1)만큼 버튼 안에 아래에서부터 물이 차오르고,
-/// 색은 초록 → 노랑 → 빨강으로 바뀐다. 테두리 빛 링이 같은 비율로 돌고,
-/// 재생 중([isRunning])에만 기포가 올라간다(멈추면 애니메이션도 멈춤 = 실행 속도).
-class WaterFillButton extends StatefulWidget {
+/// 재생 버튼 — 물 차오르기 (2026-12-07 사용자 지시, v1.14.7 → v1.14.8).
+/// 예전 재생 버튼(유리 ClayButton, play_circle/pause_circle) 모양 그대로 두고,
+/// 타이머가 흐른 비율 [progress](0~1)만큼 버튼 안에 아래에서부터 물만 채운다.
+/// 물 색은 초록 → 노랑 → 빨강으로 바뀐다.
+/// v1.14.8 사용자 지시 "외곽 원형 시계 카운터 제외, 전의 버튼으로 복원하고 채우는 것만":
+/// 바깥 진행 링과 기포는 없앴다(애니메이션 없음 = 진행이 바뀔 때만 다시 그린다).
+class WaterFillButton extends StatelessWidget {
   final double progress;
   final bool isRunning;
   final double size;
   final VoidCallback onPressed;
+  final Color baseColor;
+  final Color iconColor;
   final String? tooltip;
 
   const WaterFillButton({
@@ -18,6 +23,8 @@ class WaterFillButton extends StatefulWidget {
     required this.isRunning,
     required this.size,
     required this.onPressed,
+    required this.baseColor,
+    required this.iconColor,
     this.tooltip,
   });
 
@@ -28,19 +35,11 @@ class WaterFillButton extends StatefulWidget {
     Color(0xFFEF4444), // 빨강
   ];
 
-  static const Color emptyColor = Color(0xFF15181D); // 빈 버튼 안쪽
-  static const Color ringTrackColor = Color(0xFF2A2F37); // 링 바탕
-  static const double ringWidthRatio = 0.06; // 링 두께 / 버튼 지름
-  static const double ringGapRatio = 0.04; // 링과 물 원 사이 / 버튼 지름
-  static const double iconRatio = 0.42; // 아이콘 / 버튼 지름
-  static const Duration bubblePeriod = Duration(milliseconds: 2600);
-
-  /// 기포: (가로 위치 0~1, 지름 / 버튼 지름, 시작 지연 0~1).
-  static const List<(double, double, double)> bubbles = [
-    (0.25, 0.045, 0.0),
-    (0.50, 0.030, 0.35),
-    (0.72, 0.050, 0.65),
-  ];
+  static const double waterAlpha = 0.85; // 물 투명도 (아래 유리 버튼이 살짝 비침)
+  static const double surfaceAlpha = 0.45; // 수면 반사선
+  static const double surfaceRatio = 0.02; // 수면 반사선 두께 / 지름
+  static const double iconRatio = 0.45; // 아이콘 / 지름 (ClayButton과 같음)
+  static const double borderInset = 1.0; // ClayButton 테두리 두께만큼 안쪽에 채운다
 
   /// 흐른 비율 [p]의 물 색 (세 색 사이를 고르게 섞는다).
   static Color colorAt(double p) {
@@ -50,174 +49,60 @@ class WaterFillButton extends StatefulWidget {
   }
 
   @override
-  State<WaterFillButton> createState() => _WaterFillButtonState();
-}
-
-class _WaterFillButtonState extends State<WaterFillButton>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _bubble = AnimationController(
-    vsync: this,
-    duration: WaterFillButton.bubblePeriod,
-  );
-
-  @override
-  void initState() {
-    super.initState();
-    _syncBubble();
-  }
-
-  @override
-  void didUpdateWidget(WaterFillButton oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.isRunning != widget.isRunning) _syncBubble();
-  }
-
-  void _syncBubble() {
-    if (widget.isRunning) {
-      _bubble.repeat();
-    } else {
-      _bubble.stop();
-    }
-  }
-
-  @override
-  void dispose() {
-    _bubble.dispose();
-    super.dispose();
-  }
-
-  @override
   Widget build(BuildContext context) {
-    final s = widget.size;
-    Widget button = GestureDetector(
-      onTap: widget.onPressed,
-      child: SizedBox(
-        width: s,
-        height: s,
-        child: Stack(
-          alignment: Alignment.center,
-          children: [
-            CustomPaint(
-              size: Size.square(s),
-              painter: _WaterPainter(
-                progress: widget.progress.clamp(0.0, 1.0),
-                showBubbles: widget.isRunning,
-                bubble: _bubble,
+    final p = progress.clamp(0.0, 1.0);
+    final color = colorAt(p);
+    return SizedBox(
+      width: size,
+      height: size,
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          // 1. 예전 재생 버튼 (아이콘은 물 위에 따로 그린다)
+          ClayButton(
+            baseColor: baseColor,
+            size: size,
+            isCircle: true,
+            onPressed: onPressed,
+            tooltip: tooltip,
+          ),
+          // 2. 아래부터 차오르는 물
+          if (p > 0)
+            IgnorePointer(
+              child: Padding(
+                padding: const EdgeInsets.all(borderInset),
+                child: ClipOval(
+                  child: Align(
+                    alignment: Alignment.bottomCenter,
+                    child: FractionallySizedBox(
+                      widthFactor: 1,
+                      heightFactor: p,
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          color: color.withValues(alpha: waterAlpha),
+                          border: Border(
+                            top: BorderSide(
+                              color: Colors.white.withValues(alpha: surfaceAlpha),
+                              width: math.max(1.0, size * surfaceRatio),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
               ),
             ),
-            Icon(
-              widget.isRunning ? Icons.pause_rounded : Icons.play_arrow_rounded,
-              size: s * WaterFillButton.iconRatio,
-              color: Colors.white,
-              shadows: const [Shadow(color: Colors.black54, blurRadius: 4, offset: Offset(0, 1))],
+          // 3. 예전 아이콘
+          IgnorePointer(
+            child: Icon(
+              isRunning ? Icons.pause_circle : Icons.play_circle,
+              size: size * iconRatio,
+              color: iconColor,
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
-    button = MouseRegion(cursor: SystemMouseCursors.click, child: button);
-    if (widget.tooltip != null) {
-      button = Tooltip(message: widget.tooltip!, child: button);
-    }
-    return button;
   }
-}
-
-class _WaterPainter extends CustomPainter {
-  final double progress;
-  final bool showBubbles;
-  final Animation<double> bubble;
-
-  _WaterPainter({
-    required this.progress,
-    required this.showBubbles,
-    required this.bubble,
-  }) : super(repaint: bubble);
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final d = size.width;
-    final center = size.center(Offset.zero);
-    final ringW = d * WaterFillButton.ringWidthRatio;
-    final ringR = (d - ringW) / 2;
-    final innerR = ringR - ringW / 2 - d * WaterFillButton.ringGapRatio;
-    final color = WaterFillButton.colorAt(progress);
-
-    // 1. 링 바탕 + 흐른 만큼의 빛 링 (12시 방향부터 시계 방향)
-    canvas.drawCircle(
-      center,
-      ringR,
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = ringW
-        ..color = WaterFillButton.ringTrackColor,
-    );
-    if (progress > 0) {
-      final arc = Rect.fromCircle(center: center, radius: ringR);
-      final ring = Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = ringW
-        ..strokeCap = StrokeCap.round
-        ..color = color;
-      canvas.drawArc(arc, -math.pi / 2, 2 * math.pi * progress, false,
-          Paint()
-            ..style = PaintingStyle.stroke
-            ..strokeWidth = ringW * 2
-            ..color = color.withValues(alpha: 0.35)
-            ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 4));
-      canvas.drawArc(arc, -math.pi / 2, 2 * math.pi * progress, false, ring);
-    }
-
-    // 2. 안쪽 원: 빈 바탕 → 아래부터 물 → 기포 → 유리 하이라이트
-    final inner = Rect.fromCircle(center: center, radius: innerR);
-    canvas.save();
-    canvas.clipPath(Path()..addOval(inner));
-    canvas.drawRect(inner, Paint()..color = WaterFillButton.emptyColor);
-    final top = inner.bottom - inner.height * progress;
-    if (progress > 0) {
-      canvas.drawRect(Rect.fromLTRB(inner.left, top, inner.right, inner.bottom), Paint()..color = color);
-      // 수면 반사선
-      canvas.drawRect(
-        Rect.fromLTRB(inner.left, top, inner.right, top + math.max(1.0, d * 0.01)),
-        Paint()..color = Colors.white.withValues(alpha: 0.45),
-      );
-      if (showBubbles) {
-        final waterH = inner.bottom - top;
-        final paint = Paint()..color = Colors.white.withValues(alpha: 0.75);
-        for (final (x, r, delay) in WaterFillButton.bubbles) {
-          final t = (bubble.value + delay) % 1.0;
-          final y = inner.bottom - waterH * t;
-          final fade = t < 0.15 ? t / 0.15 : 1 - (t - 0.15) / 0.85;
-          canvas.drawCircle(
-            Offset(inner.left + inner.width * x, y),
-            d * r / 2,
-            paint..color = Colors.white.withValues(alpha: 0.75 * fade),
-          );
-        }
-      }
-    }
-    canvas.drawRect(
-      inner,
-      Paint()
-        ..shader = LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [Colors.white.withValues(alpha: 0.22), Colors.white.withValues(alpha: 0.0)],
-          stops: const [0.0, 0.5],
-        ).createShader(inner),
-    );
-    canvas.restore();
-    canvas.drawCircle(
-      center,
-      innerR,
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 1
-        ..color = Colors.white.withValues(alpha: 0.25),
-    );
-  }
-
-  @override
-  bool shouldRepaint(_WaterPainter old) =>
-      old.progress != progress || old.showBubbles != showBubbles;
 }

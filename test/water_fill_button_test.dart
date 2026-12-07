@@ -36,16 +36,20 @@ void main() {
     var taps = 0;
     await pumpGroup(tester, running: false, onToggle: () => taps++);
     expect(find.byType(WaterFillButton), findsOneWidget);
-    expect(find.byIcon(Icons.play_arrow_rounded), findsOneWidget);
+    expect(find.byIcon(Icons.play_circle), findsOneWidget);
     await tester.tap(find.byType(WaterFillButton));
     expect(taps, 1);
   });
 
-  testWidgets('재생 중이면 일시정지 아이콘 (기포 애니메이션)', (tester) async {
+  testWidgets('재생 중이면 일시정지 아이콘, 바깥 링·기포 없음(예전 버튼 + 물만)', (tester) async {
     await pumpGroup(tester, running: true);
-    await tester.pump(const Duration(milliseconds: 100));
-    expect(find.byIcon(Icons.pause_rounded), findsOneWidget);
-    await tester.pumpWidget(const SizedBox()); // 애니메이션 정리
+    expect(find.byIcon(Icons.pause_circle), findsOneWidget);
+    expect(
+      find.descendant(of: find.byType(WaterFillButton), matching: find.byType(CustomPaint)),
+      findsNothing,
+    );
+    expect(find.descendant(of: find.byType(WaterFillButton), matching: find.byType(FractionallySizedBox)),
+        findsOneWidget);
   });
 
   testWidgets('Trip 배율이면 재생 버튼이 1.5배', (tester) async {
