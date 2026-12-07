@@ -17,6 +17,7 @@ class SettingsDialog extends StatefulWidget {
   final double initialUiOpacity;
   final LogicalKeyboardKey? initialTargetKey;
   final bool initialFocusModeOn;
+  final String initialTripVideoPath;
   
   final Function({
     int? newSeconds, 
@@ -28,6 +29,7 @@ class SettingsDialog extends StatefulWidget {
     double? newUiOpacity,
     LogicalKeyboardKey? newKey,
     bool? newFocusMode,
+    String? newTripPath,
   }) onApply;
 
   const SettingsDialog({
@@ -41,6 +43,7 @@ class SettingsDialog extends StatefulWidget {
     required this.initialUiOpacity,
     required this.initialTargetKey,
     this.initialFocusModeOn = false,
+    this.initialTripVideoPath = "",
     required this.onApply,
   });
 
@@ -60,6 +63,7 @@ class _SettingsDialogState extends State<SettingsDialog> {
   late double _uiOpacity;
   LogicalKeyboardKey? _tempTargetKey;
   late bool _focusModeOn;
+  late String _tripVideoPath;
   final FocusNode _keyFocusNode = FocusNode();
 
   @override
@@ -76,6 +80,7 @@ class _SettingsDialogState extends State<SettingsDialog> {
     _uiOpacity = widget.initialUiOpacity;
     _tempTargetKey = widget.initialTargetKey;
     _focusModeOn = widget.initialFocusModeOn;
+    _tripVideoPath = widget.initialTripVideoPath;
     _keyFocusNode.requestFocus();
   }
 
@@ -158,6 +163,17 @@ class _SettingsDialogState extends State<SettingsDialog> {
                 ]),
               ],
 
+              // 2026-12-07: PC 배경과 같은 구조. 고른 영상은 Trip 모드 비행기 창문 안에서 재생된다
+              _buildSection("TripView 영상 (Trip 모드 창문 안)", [
+                ElevatedButton.icon(key: const ValueKey('tripBgButton'), onPressed: _pickTripFile, icon: const Icon(Icons.flight, size: 16), label: const Text("여행배경"), style: ElevatedButton.styleFrom(backgroundColor: Colors.blueGrey[700])),
+                const SizedBox(width: 8),
+                if (_tripVideoPath.isNotEmpty) IconButton(icon: const Icon(Icons.delete_forever, color: Colors.redAccent, size: 20), onPressed: () => setState(() => _tripVideoPath = "")),
+                const Spacer(),
+                _reflectBtn("여행배경 반영", () => widget.onApply(newTripPath: _tripVideoPath)),
+              ]),
+              if (_tripVideoPath.isNotEmpty)
+                Padding(padding: const EdgeInsets.only(top: 0, bottom: 15), child: Text("✈ ${p.basename(_tripVideoPath)}", style: const TextStyle(color: Colors.blueAccent, fontSize: 11))),
+
               _buildSection("카운터 단축키 설정", [
                 Expanded(child: GestureDetector(
                   onTap: () { FocusScope.of(context).unfocus(); _keyFocusNode.requestFocus(); },
@@ -214,17 +230,26 @@ class _SettingsDialogState extends State<SettingsDialog> {
   Widget _speedBtn(String label, double speed) => InkWell(onTap: () => setState(() => _playbackSpeed = speed), child: Container(padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6), decoration: BoxDecoration(color: _playbackSpeed == speed ? Colors.blueAccent : Colors.white.withValues(alpha: 0.05), borderRadius: BorderRadius.circular(5), border: Border.all(color: _playbackSpeed == speed ? Colors.blueAccent : Colors.white10)), child: Text(label, style: TextStyle(color: _playbackSpeed == speed ? Colors.white : Colors.white54, fontSize: 11))));
   Widget _reflectBtn(String label, VoidCallback onPressed) => ElevatedButton(onPressed: onPressed, style: ElevatedButton.styleFrom(backgroundColor: Colors.blueAccent.withValues(alpha: 0.2), foregroundColor: Colors.white, padding: const EdgeInsets.symmetric(horizontal: 10), elevation: 0, side: const BorderSide(color: Colors.blueAccent, width: 0.5)), child: Text(label, style: const TextStyle(fontSize: 11)));
 
+  /// 파일을 골라 앱 폴더 bg_media에 복사하고 복사본 경로를 돌려준다 (취소면 null).
+  Future<String?> _pickMediaFile(List<String> extensions) async {
+    FilePickerResult? result = await FilePicker.platform.pickFiles(type: FileType.custom, allowedExtensions: extensions);
+    if (result == null || result.files.single.path == null) return null;
+    String originalPath = result.files.single.path!;
+    final directory = await getApplicationSupportDirectory();
+    final bgFolder = Directory('${directory.path}/bg_media');
+    if (!await bgFolder.exists()) await bgFolder.create(recursive: true);
+    String newPath = '${bgFolder.path}/${p.basename(originalPath)}';
+    await File(originalPath).copy(newPath);
+    return newPath;
+  }
+
   Future<void> _pickBgFile() async {
-    FilePickerResult? result = await FilePicker.platform.pickFiles(type: FileType.custom, allowedExtensions: ['mp4', 'mov', 'avi', 'jpg', 'jpeg', 'png']);
-    if (result != null && result.files.single.path != null) {
-      String originalPath = result.files.single.path!;
-      final directory = await getApplicationSupportDirectory();
-      final bgFolder = Directory('${directory.path}/bg_media');
-      if (!await bgFolder.exists()) await bgFolder.create(recursive: true);
-      String fileName = p.basename(originalPath);
-      String newPath = '${bgFolder.path}/$fileName';
-      await File(originalPath).copy(newPath);
-      setState(() => _bgVideoPath = newPath);
-    }
+    final path = await _pickMediaFile(['mp4', 'mov', 'avi', 'jpg', 'jpeg', 'png']);
+    if (path != null && mounted) setState(() => _bgVideoPath = path);
+  }
+
+  Future<void> _pickTripFile() async {
+    final path = await _pickMediaFile(['mp4', 'mov', 'avi', 'wmv', 'mkv']);
+    if (path != null && mounted) setState(() => _tripVideoPath = path);
   }
 }

@@ -21,6 +21,8 @@ import 'widgets/modes/normal_mode_view.dart';
 import 'widgets/modes/info_bar_mode_view.dart';
 import 'widgets/modes/timeline_mode_view.dart';
 import 'widgets/modes/slim_mode_view.dart';
+import 'widgets/modes/trip_mode_view.dart';
+import 'services/trip_background_settings.dart';
 
 import 'services/meta_service.dart';
 import 'services/audio_manager.dart';
@@ -146,6 +148,8 @@ class _MainAreaState extends State<MainArea> with WindowListener {
   DateTime _currentTime = DateTime.now();
 
   String _bgVideoPath = "";
+  // 2026-12-07 Trip 모드 창문 안 영상 (설정 '여행배경', 껐다 켜도 기억)
+  String _tripVideoPath = "";
   double _playbackSpeed = 1.0;
   double _bgOpacity = 1.0;
   double _uiOpacity = 1.0;
@@ -185,6 +189,9 @@ class _MainAreaState extends State<MainArea> with WindowListener {
     );
     FocusModeSettings.load().then((on) {
       if (mounted) setState(() => _focusModeOn = on);
+    });
+    TripBackgroundSettings.load().then((path) {
+      if (mounted) setState(() => _tripVideoPath = path);
     });
   }
 
@@ -427,6 +434,7 @@ class _MainAreaState extends State<MainArea> with WindowListener {
         initialUiOpacity: _uiOpacity,
         initialTargetKey: _targetKey,
         initialFocusModeOn: _focusModeOn,
+        initialTripVideoPath: _tripVideoPath,
         onApply:
             ({
               newSeconds,
@@ -438,6 +446,7 @@ class _MainAreaState extends State<MainArea> with WindowListener {
               newUiOpacity,
               newKey,
               newFocusMode,
+              newTripPath,
             }) {
               setState(() {
                 if (newSeconds != null) {
@@ -464,6 +473,10 @@ class _MainAreaState extends State<MainArea> with WindowListener {
                 if (newFocusMode != null) {
                   _focusModeOn = newFocusMode;
                   FocusModeSettings.save(newFocusMode);
+                }
+                if (newTripPath != null) {
+                  _tripVideoPath = newTripPath;
+                  TripBackgroundSettings.save(newTripPath);
                 }
                 _isRunningNotifier.value = wasRunning;
               });
@@ -834,9 +847,21 @@ class _MainAreaState extends State<MainArea> with WindowListener {
                 ),
               );
             }
+            if (_currentMode == DisplayMode.trip) {
+              return TripModeView(
+                videoPath: _tripVideoPath,
+                onIncrement: _incrementCounter,
+                onReset: _resetCounter,
+                theme: _currentTheme,
+                opacity: _uiOpacity,
+                isAlarmOn: _isAlarmOn,
+                onToggleSound: _toggleVideoSound,
+              );
+            }
             switch (_currentMode) {
               case DisplayMode.normal:
               case DisplayMode.slim:
+              case DisplayMode.trip: // 위에서 TripModeView로 먼저 돌려준다
                 return NormalModeView(
                   timeString: viewProps['timeString'] as String,
                   isRunning: viewProps['isRunning'] as bool,

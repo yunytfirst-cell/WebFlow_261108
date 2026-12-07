@@ -34,6 +34,7 @@
 | skill 기록 규칙(명령 없어도 저장)·자동 점검 훅 | `flow-skill-record` |
 | 집중모드(설정 스위치, 끝장 🎯 → 전체화면 안내, 네온 배경) | `flow-focus-mode` |
 | 메인 화면 상단바 컨트롤 아이콘(+ 접기, Daily, 모드, 테마 …)·크기·간격 | `flow-top-bar` |
+| 표시 모드(normal·infoBar·timeline·slim·trip), Trip 비행기 창문, 설정 '여행배경' 영상 | `flow-display-modes` |
 
 맞는 skill이 없으면 새로 만들고 이 표에 추가한다.
 
