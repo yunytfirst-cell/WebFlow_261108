@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'clay_button.dart';
+import 'water_fill_button.dart';
 import '../models/design_theme.dart';
 
 class SetGroup extends StatelessWidget {
@@ -12,6 +13,12 @@ class SetGroup extends StatelessWidget {
   final double screenMaxHeight; // 전체 화면 높이
   final double screenMaxWidth;  // [추가] 전체 화면 너비
 
+  /// 타이머가 흐른 비율(0~1). 재생 버튼 안에 이만큼 물이 찬다(WaterFillButton, v1.14.7).
+  final double progress;
+
+  /// 재생 버튼만 키우는 배율 (Trip 모드 = [tripPlayScale], 나머지 1).
+  final double playScale;
+
   const SetGroup({
     super.key,
     required this.isRunning,
@@ -22,7 +29,12 @@ class SetGroup extends StatelessWidget {
     required this.theme,
     required this.screenMaxHeight,
     required this.screenMaxWidth, // [추가]
+    this.progress = 0,
+    this.playScale = 1,
   });
+
+  /// Trip 모드 재생 버튼 배율 (2026-12-07 사용자 지시 "아이콘 1.5배", v1.14.7).
+  static const double tripPlayScale = 1.5;
 
   /// 하단 버튼 크기 배율 (2026-12-07, 예전 크기의 1/2).
   static const double sizeScale = 0.5;
@@ -45,6 +57,8 @@ class SetGroup extends StatelessWidget {
 
     // 컨테이너 높이는 버튼 크기에 비례하여 결정 (예전 최소 65, 최대 150의 sizeScale 배)
     double containerHeight = (buttonSize * 1.5).clamp(65.0 * sizeScale, 150.0 * sizeScale);
+    final double playSize = buttonSize * playScale;
+    if (containerHeight < playSize) containerHeight = playSize;
 
     return Center(
       child: Container(
@@ -66,14 +80,12 @@ class SetGroup extends StatelessWidget {
                 textColor: theme.textColor,
               ),
               const SizedBox(width: 30 * sizeScale),
-              ClayButton(
-                icon: isRunning ? Icons.pause_circle : Icons.play_circle,
-                baseColor: isRunning ? theme.accentColor.withAlpha(90) : theme.primaryColor.withAlpha(90),
-                size: buttonSize, // 메인 버튼
-                isCircle: true,
+              WaterFillButton(
+                progress: progress,
+                isRunning: isRunning,
+                size: playSize, // 메인 버튼 (물 차오르기)
                 onPressed: onToggle,
                 tooltip: isRunning ? "일시정지" : "시작",
-                textColor: theme.textColor,
               ),
               const SizedBox(width: 30 * sizeScale),
               ClayButton(

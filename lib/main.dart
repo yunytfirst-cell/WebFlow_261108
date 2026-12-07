@@ -652,6 +652,13 @@ class _MainAreaState extends State<MainArea> with WindowListener {
                                   theme: _currentTheme,
                                   screenMaxHeight: constraints.maxHeight,
                                   screenMaxWidth: constraints.maxWidth,
+                                  progress: _maxSeconds > 0
+                                      ? ((_maxSeconds - seconds) / _maxSeconds)
+                                          .clamp(0.0, 1.0)
+                                      : 0.0,
+                                  playScale: _currentMode == DisplayMode.trip
+                                      ? SetGroup.tripPlayScale
+                                      : 1.0,
                                 );
                               },
                             ),
