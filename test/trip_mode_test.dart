@@ -1,3 +1,4 @@
+import 'dart:typed_data';
 import 'dart:ui' as ui;
 import 'dart:io';
 
@@ -98,7 +99,7 @@ void main() {
   });
 
   test('창문 비율은 사진과 같고 영상 확장자만 재생한다', () {
-    expect(TripWindow.aspectRatio, closeTo(769 / 916, 1e-9));
+    expect(TripWindow.aspectRatio, closeTo(768 / 916, 1e-9));
     // 유리 구멍: 가운데 높이에선 좌우 끝까지, 위·아래 곡선에선 안으로 들어간다
     expect(TripWindow.glassInsetAt(400), 0);
     expect(TripWindow.glassInsetAt(150), greaterThan(0));
@@ -132,6 +133,39 @@ void main() {
     }
     expect(holes, greaterThan(10000));
     expect(uncovered, 0);
+  });
+
+  // v1.16.13 사용자 지적 "위 모서리 뾰족한 선" 원인: 구멍이 사진의 회색 안쪽 벽까지 뚫렸다.
+  // 위쪽(y 120~460, 구름 위 하늘)에서 구멍 가장자리 바로 안쪽 점은 원본(airframe.png)에서 하늘 색이어야 한다.
+  test('액자 구멍 위쪽 가장자리 안쪽은 원본 사진의 하늘(안쪽 벽을 뚫지 않음)', () async {
+    Future<(ByteData, int)> load(String path) async {
+      final img = (await (await ui.instantiateImageCodec(File(path).readAsBytesSync())).getNextFrame()).image;
+      return ((await img.toByteData(format: ui.ImageByteFormat.rawRgba))!, img.width);
+    }
+    final (frame, fw) = await load(TripWindow.frameAsset);
+    final (src, sw) = await load('tools/trip_frame/airframe.png');
+    int fa(int x, int y) => frame.getUint8((y * fw + x) * 4 + 3);
+    List<int> rgb(int x, int y) => [for (var c = 0; c < 3; c++) src.getUint8((y * sw + x) * 4 + c)];
+    final cx = fw ~/ 2, pad = TripWindow.padX.toInt();
+    var bad = 0, checked = 0;
+    for (var y = 120; y <= 460; y += 5) {
+      final sky = rgb(cx - pad, y);
+      var l = cx, r = cx;
+      while (fa(l - 1, y) < 240) {
+        l--;
+      }
+      while (fa(r + 1, y) < 240) {
+        r++;
+      }
+      for (final x in [l + 3, r - 3]) {
+        final p = rgb(x - pad, y);
+        final d = [for (var c = 0; c < 3; c++) (p[c] - sky[c]) * (p[c] - sky[c])].reduce((a, b) => a + b);
+        checked++;
+        if (d > 70 * 70) bad++;
+      }
+    }
+    expect(checked, greaterThan(60));
+    expect(bad, lessThanOrEqualTo(2));
   });
 
   test('여행배경 경로는 저장되고 다시 불러온다, 없으면 빈 값', () async {

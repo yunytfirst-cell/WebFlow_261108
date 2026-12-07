@@ -39,10 +39,11 @@ class TripWindow extends StatefulWidget {
   // v1.16.12 사용자 지시 "image/airframe.png 그대로 적용": 액자 = 사용자가 오려 낸 airframe.png(753x916)
   // + 왼쪽 투명 여백 16px(유리 가운데 = 이미지 가운데). 유리 수치는 원본 사진(reference.png) 픽셀 값에
   // airframe 배율·이동을 적용한다: x * srcScale + padX, y * srcScale + shiftY (make_frame.py S, SHIFT_Y, PAD_LEFT).
-  static const double srcScale = 1.078, padX = 16, shiftY = -1;
-  static const double imageWidth = 769, imageHeight = 916;
+  static const double srcScale = 1.078, padX = 15, shiftY = -1;
+  static const double imageWidth = 768, imageHeight = 916;
   static const double aspectRatio = imageWidth / imageHeight;
-  static const double glassLeft = 103 * srcScale + padX, glassRight = 581 * srcScale + padX;
+  // v1.16.13: 실제 유리 경계를 재서 103·581 → 107·578 (흰 테두리 반사광을 뚫지 않게)
+  static const double glassLeft = 107 * srcScale + padX, glassRight = 578 * srcScale + padX;
   // 영상을 자르는 윗선. PNG 구멍 윗선(110 → 117.6)보다 조금 위에서 자르고 블라인드는 PNG가 덮는다.
   static const double glassTop = 104 * srcScale + shiftY;
   static const double glassBottom = 766 * srcScale + shiftY;

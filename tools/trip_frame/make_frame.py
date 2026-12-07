@@ -18,15 +18,24 @@ src, out = sys.argv[1], sys.argv[2]
 im = Image.open(src).convert('RGBA')
 
 S, SHIFT_Y = 1.078, -1        # reference 픽셀 → airframe 픽셀: x*S, y*S + SHIFT_Y
-PAD_LEFT = 16                 # 왼쪽 투명 여백 (유리 가운데 = 이미지 가운데)
+PAD_LEFT = 15                 # 왼쪽 투명 여백 (유리 가운데 = 이미지 가운데, v1.16.13 L·R 재측정으로 16 → 15)
 # 유리 구멍 (reference 픽셀 기준 — 예전과 같은 값)
-L0, R0, BOT0 = 103, 581, 766
+# v1.16.13 자체 점검: 103·581은 실제 유리보다 왼쪽 3px·오른쪽 2px 넓어 흰 테두리 반사광을 뚫었다 → 하늘 경계를 재서 107·578
+L0, R0, BOT0 = 107, 578, 766
 TOP0 = 110                    # 곧은 윗선: 사진 블라인드 아래 끝(103~110) 중 가장 아래
 TOP_R0, TOP_CY0 = 320, 290
 BOT_R0, BOT_CY0 = 215, 551
 SHADE_BAND0 = 50              # 그늘을 가져올 가장자리 띠 폭
 SHADE_GAIN, SHADE_MAX = 1.3, 0.85
 SKY_MARGIN0, SKY_PCT = 60, 80
+# v1.16.13 사용자 지적(위 모서리 뾰족한 선) → 원인: 위쪽 원(TOP_R0 320)이 실제 유리(하늘 둥근 모양)보다 훨씬 넓어
+# 창문 회색 안쪽 벽까지 뚫리고, 원과 곧은 윗선이 각지게 만났다. 그래서 위쪽은 사진의 하늘 경계를 줄마다 잰다:
+# 가운데 하늘 색에서 바깥으로 걸어가며 색 차이가 SKY_TOL을 넘는 곳 = 유리 끝. 수식 원보다 안쪽일 때만 쓴다.
+SKY_TOL = 40                  # 하늘 색과 다르다고 보는 색 거리
+SKY_MEASURE_TO0 = 320         # 이 높이(reference 픽셀)까지만 잰다 (아래는 구름이라 수식 원)
+SKY_SMOOTH = 9                # 잰 경계를 세로로 고르게 (중앙값 창)
+SKY_FIT_DEG = 4               # 잰 경계를 이 차수 곡선으로 맞춰 계단(반사광에서 잘못 잰 줄)을 없앤다
+SKY_BLEND0 = 60               # 잰 구간 끝 이만큼(reference 픽셀)에서 수식 원으로 서서히 넘어간다
 
 L, R = L0 * S, R0 * S
 TOP, BOT = TOP0 * S + SHIFT_Y, BOT0 * S + SHIFT_Y
@@ -46,13 +55,45 @@ def inset(y):
     return 0
 
 
+cx = int((L + R) / 2)
+y_meas = int(SKY_MEASURE_TO0 * S + SHIFT_Y)
+meas = {}
+for y in range(math.ceil(TOP), y_meas + 1):
+    c = a[y, cx - 20:cx + 20, :3].mean(0)
+    def walk(step):
+        x = cx
+        while 0 < x < W - 1 and np.linalg.norm(a[y, x, :3] - c) <= SKY_TOL:
+            x += step
+        return x
+    meas[y] = (walk(-1), walk(1))
+ys = sorted(meas)
+ml = ndimage.median_filter(np.array([meas[y][0] for y in ys], float), SKY_SMOOTH, mode='nearest')
+mr = ndimage.median_filter(np.array([meas[y][1] for y in ys], float), SKY_SMOOTH, mode='nearest')
+# 계단 없애기 (v1.16.13 자체 점검: y≈194 왼쪽 반사광에서 6px, 잰 구간 끝에서 3px 계단)
+yv = np.array(ys, float)
+ml = np.polyval(np.polyfit(yv, ml, SKY_FIT_DEG), yv)
+mr = np.polyval(np.polyfit(yv, mr, SKY_FIT_DEG), yv)
+blend = SKY_BLEND0 * S
+w = np.clip((y_meas - yv) / blend, 0, 1)          # 1 = 잰 값, 0 = 수식 원
+fl = np.array([L + inset(y) for y in ys]); fr = np.array([R - inset(y) for y in ys])
+raw_l = np.array([meas[y][0] for y in ys]); raw_r = np.array([meas[y][1] for y in ys])
+# 곡선이 잰 경계보다 바깥으로 나가지 않게(하늘 밖을 뚫지 않게)
+ml = np.maximum(ml, raw_l); mr = np.minimum(mr, raw_r)
+ml = w * np.maximum(ml, fl) + (1 - w) * fl
+mr = w * np.minimum(mr, fr) + (1 - w) * fr
+meas = {y: (l, r) for y, l, r in zip(ys, ml, mr)}
+
 mask = np.zeros((H, W))
 for y in range(math.ceil(TOP), int(BOT) + 1):
     k = inset(y)
     x0, x1 = math.ceil(L + k), int(R - k)
+    if y in meas:
+        x0, x1 = max(x0, math.ceil(meas[y][0])), min(x1, int(meas[y][1]))
     if x0 <= x1:
         mask[y, x0:x1 + 1] = 1
 hole = np.asarray(Image.fromarray((mask * 255).astype('uint8')).filter(ImageFilter.GaussianBlur(0.8))) / 255.0
+if len(sys.argv) > 3:  # 점검용: 구멍 모양만 따로 저장 (python make_frame.py src out mask.png)
+    Image.fromarray((mask * 255).astype('uint8')).save(sys.argv[3])
 
 
 def sky(y):
