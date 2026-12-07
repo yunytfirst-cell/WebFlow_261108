@@ -246,7 +246,7 @@ void main() {
     expect(toggleOpacity(), 1.0);
   });
 
-  testWidgets('DimWhenPlaying: 재생 중 35%, 마우스를 올리면 원래 밝기', (tester) async {
+  testWidgets('DimWhenPlaying: 재생 중 21%, 마우스를 올리면 원래 밝기', (tester) async {
     await tester.pumpWidget(const MaterialApp(
       home: Center(child: DimWhenPlaying(dim: true, child: SizedBox(width: 50, height: 50))),
     ));
