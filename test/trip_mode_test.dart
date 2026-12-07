@@ -148,4 +148,25 @@ void main() {
     await tester.tap(reflect);
     expect(applied, 'C:/x/sky.mp4');
   });
+
+  testWidgets('Trip 영상은 타이머를 따른다: playing·restartToken을 창문에 넘김 (v1.14.10)', (tester) async {
+    Future<void> pump(bool playing, int restart) => tester.pumpWidget(MaterialApp(
+          home: Scaffold(
+            body: TripModeView(
+              videoPath: '',
+              onIncrement: () {},
+              playing: playing,
+              restartToken: restart,
+            ),
+          ),
+        ));
+    await pump(false, 0);
+    var w = tester.widget<TripWindow>(find.byType(TripWindow));
+    expect(w.playing, isFalse);
+    expect(w.restartToken, 0);
+    await pump(true, 1); // 영상 없이도 재생·리셋 전환에서 에러가 나지 않아야 한다
+    w = tester.widget<TripWindow>(find.byType(TripWindow));
+    expect(w.playing, isTrue);
+    expect(w.restartToken, 1);
+  });
 }

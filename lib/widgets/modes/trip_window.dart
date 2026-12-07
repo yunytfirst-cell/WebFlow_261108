@@ -15,11 +15,19 @@ class TripWindow extends StatefulWidget {
   /// (다른 모니터로 옮기면 video_player_win 영상이 멈추는 문제, MonitorTracker).
   final int reloadToken;
 
+  /// 타이머가 도는 중이면 재생, 아니면 그 자리에서 멈춤 (v1.14.10 사용자 지시).
+  final bool playing;
+
+  /// 값이 바뀌면 영상을 처음 위치(0초)로 되돌린다 (하단 리셋 버튼, v1.14.10).
+  final int restartToken;
+
   const TripWindow({
     super.key,
     required this.videoPath,
     required this.width,
     this.reloadToken = 0,
+    this.playing = true,
+    this.restartToken = 0,
   });
 
   // ── 액자 = 사용자 사진에서 잘라 낸 PNG (v1.14.5) ──
@@ -101,6 +109,12 @@ class _TripWindowState extends State<TripWindow> {
     } else if (oldWidget.reloadToken != widget.reloadToken) {
       _load(resume: true);
     }
+    final c = _controller;
+    if (c == null || !c.value.isInitialized) return;
+    if (oldWidget.restartToken != widget.restartToken) c.seekTo(Duration.zero);
+    if (oldWidget.playing != widget.playing) {
+      widget.playing ? c.play() : c.pause();
+    }
   }
 
   Future<void> _load({bool resume = false}) async {
@@ -124,7 +138,7 @@ class _TripWindowState extends State<TripWindow> {
         return;
       }
       setState(() => _controller = c);
-      await c.play();
+      if (widget.playing) await c.play();
     } catch (e) {
       debugPrint('여행배경 영상 로드 에러: $e');
       await c.dispose();

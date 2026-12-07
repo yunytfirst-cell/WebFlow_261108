@@ -7,6 +7,8 @@ import 'trip_window.dart';
 class TripModeView extends StatelessWidget {
   final String videoPath;
   final int reloadToken;
+  final bool playing;
+  final int restartToken;
   final VoidCallback onIncrement;
   final double opacity;
 
@@ -14,6 +16,8 @@ class TripModeView extends StatelessWidget {
     super.key,
     required this.videoPath,
     this.reloadToken = 0,
+    this.playing = true,
+    this.restartToken = 0,
     required this.onIncrement,
     this.opacity = 1.0,
   });
@@ -40,6 +44,8 @@ class TripModeView extends StatelessWidget {
               child: TripWindow(
                 videoPath: videoPath,
                 reloadToken: reloadToken,
+                playing: playing,
+                restartToken: restartToken,
                 width: windowWidthFor(constraints.biggest),
               ),
             ),

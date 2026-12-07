@@ -155,6 +155,8 @@ class _MainAreaState extends State<MainArea> with WindowListener {
   // 2026-12-07 멀티 모니터: 다른 모니터로 옮기면 영상이 멈추므로 재생기를 새로 만든다.
   // 값이 바뀌면 TripWindow도 영상을 다시 연다.
   int _videoReloadToken = 0;
+  /// 리셋 버튼을 누를 때마다 1 오른다 → Trip 영상을 처음 위치로 (v1.14.10).
+  int _videoRestartToken = 0;
   late final MonitorTracker _monitorTracker = MonitorTracker(
     onMonitorChanged: _reloadVideosAfterMonitorChange,
   );
@@ -188,6 +190,8 @@ class _MainAreaState extends State<MainArea> with WindowListener {
     }
     _audioManager.init(_isAlarmOn);
     _currentSecondsNotifier.value = _maxSeconds;
+    // v1.14.10 사용자 지시: 영상은 타이머를 따른다(▶ 재생, ⏸·시간 끝 멈춤)
+    _isRunningNotifier.addListener(_syncBgVideoPlaying);
     _startTimer();
     _startClockTimer();
     _updateBackground();
@@ -366,7 +370,7 @@ class _MainAreaState extends State<MainArea> with WindowListener {
             setState(() {
               _videoPlayerController = vController;
             });
-            await vController.play();
+            if (_isRunningNotifier.value) await vController.play();
           }
         } catch (e) {
           debugPrint("로드 에러: $e");
@@ -534,10 +538,22 @@ class _MainAreaState extends State<MainArea> with WindowListener {
     });
   }
 
+  /// PC 배경 영상을 타이머 상태에 맞춘다 (재생 중이면 재생, 아니면 그 자리에서 멈춤).
+  void _syncBgVideoPlaying() {
+    final c = _videoPlayerController;
+    if (c == null || !c.value.isInitialized) return;
+    _isRunningNotifier.value ? c.play() : c.pause();
+  }
+
   void _resetTimer() {
     _currentSecondsNotifier.value = _maxSeconds;
     _isRunningNotifier.value = false;
-    setState(() => _clickMarkers = []);
+    // v1.14.10 사용자 지시: 리셋하면 영상도 처음 위치로 (PC 배경 + Trip 창문)
+    _videoPlayerController?.seekTo(Duration.zero);
+    setState(() {
+      _clickMarkers = [];
+      _videoRestartToken++;
+    });
     _finalizeAndSync();
   }
 
@@ -895,6 +911,8 @@ class _MainAreaState extends State<MainArea> with WindowListener {
               return TripModeView(
                 videoPath: _tripVideoPath,
                 reloadToken: _videoReloadToken,
+                playing: isRunning,
+                restartToken: _videoRestartToken,
                 onIncrement: _incrementCounter,
                 opacity: _uiOpacity,
               );

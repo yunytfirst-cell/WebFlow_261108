@@ -43,6 +43,10 @@ main.dart에서 trip은 `switch` 앞에서 `TripModeView`로 먼저 돌려준다
 - **앱 배경 = 완전 검정 `BackgroundEngine.appBackgroundColor`(#000000), 모든 모드**(v1.14.4 사용자 선택). v1.14.2의 'Trip 배경 = 벽 색 #2B2620'은 없앴다. 버튼 색은 테마 색 그대로다.
 - 유리 안: 여행배경 영상 `BoxFit.cover`, **소리 없이 반복**. 영상이 없으면 하늘 그라데이션(`0xFFB9C6CC → 0xFFF0C6A0`).
 - 수치는 모두 `TripWindow`의 이름 붙은 상수다.
+- **영상은 타이머를 따른다 (v1.14.10, Trip 창문 영상 + PC 배경 영상 모두)**: ▶(타이머 재생) = 영상 재생, ⏸·시간 끝 = 그 자리에서 멈춤, 앱을 막 켰을 때도 멈춘 첫 화면, **하단 리셋 = 영상도 0초로 + 멈춤**.
+  - PC 배경: main.dart `initState`에서 `_isRunningNotifier.addListener(_syncBgVideoPlaying)`. `_updateBackground`는 `_isRunningNotifier.value`일 때만 play. `_resetTimer`가 `_videoPlayerController?.seekTo(Duration.zero)`.
+  - Trip: `TripModeView`/`TripWindow`의 `playing`(= isRunning)과 `restartToken`(main `_videoRestartToken`, `_resetTimer`에서 ++). `didUpdateWidget`에서 playing이 바뀌면 play/pause, 토큰이 바뀌면 seekTo(0). `_load`도 playing일 때만 play(모니터 이동 뒤 다시 만들 때 포함).
+  - 버튼마다 영상 명령을 넣지 않고 notifier 하나를 듣는다 → 시간이 끝나 저절로 멈출 때도 같이 멈춘다.
 - 다른 모니터로 옮기면 영상이 멈추는 문제 때문에 `reloadToken`이 바뀌면 재생기를 새로 만들어 보던 위치부터 잇는다(`flow-window`의 '멀티 모니터' 절).
 - 영상 재생기는 **TripWindow가 직접 만들고 dispose**한다. main.dart의 PC배경 재생기와는 따로 있고, Trip 모드가 아니면 재생하지 않는다(실행 속도). 경로가 바뀌면 `didUpdateWidget`에서 다시 불러온다.
 
@@ -90,4 +94,5 @@ main.dart에서 trip은 `switch` 앞에서 `TripModeView`로 먼저 돌려준다
 - 2026-12-07 (8차, 사용자가 재생 버튼 안에 빨간 가로줄 그림): "trip에서 플레이를 누르면 설정 시간 카운터 시작, 플레이 버튼이 물이 차오르듯 색이 바뀌며 차오름, 시안 3개" → 움직이는 시안 페이지(A 물결/B 노을/C 빛 링+기포). 이어서 "C안 적용, 아이콘 1.5배" + 질문 답 "Trip 재생 버튼만 1.5배, C안은 모든 모드, 캡처 확인 생략" → v1.14.7.
 - 2026-12-07 (9차): "플레이 버튼 외곽 원형 시계 카운터 제외" + 질문 답 "링 디자인도 제거해서 전의 버튼으로 복원하고 채우는 것만 적용" → v1.14.8 (기포도 뺌).
 - 2026-12-07 (10차): "플레이 시 원 안 배경 컬러는 그대로, 채우는 컬러만 차오르는 구조인데 왜 원 안 컬러를 수정했지?" → 재생 중 accentColor 전환 제거 → v1.14.9.
+- 2026-12-07 (11차): "하단 리셋을 누르면 실행 중인 영상도 처음 위치로, 플레이 버튼이 동작하면 영상도 동작, 정지하면 정지" + 질문 답 "Trip+PC 배경 둘 다, 멈춰 있을 땐 멈춘 화면" → v1.14.10.
 - 첨부 이미지는 첫 메시지에 안 붙고 다음 메시지로 올 수 있다. 없으면 먼저 말하고, 오면 그 모양에 맞춘다.
