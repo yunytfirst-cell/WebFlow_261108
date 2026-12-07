@@ -2,9 +2,17 @@
 import math, sys
 from PIL import Image, ImageDraw, ImageFilter
 src, out = sys.argv[1], sys.argv[2]
-im = Image.open(src).convert('RGB'); W, H = im.size
+im = Image.open(src).convert('RGB')
 # 유리 구멍 (원본 717x851 픽셀 기준)
 L, R, CUT, BOT = 103, 581, 107, 766
+# 좌우 대칭 (v1.16.1 사용자 지시 "우측 액자 스타일을 좌측과 동일하게, 대칭"):
+# 사진은 오른쪽 테두리가 더 두껍고 밝다. 유리 가운데(L+R)/2 = 342를 기준으로
+# 폭을 L+R(684)로 자르고, 왼쪽 절반을 거울처럼 뒤집어 오른쪽에 붙인다.
+SYM_W = L + R
+im = im.crop((0, 0, SYM_W, im.size[1]))
+half = SYM_W // 2
+im.paste(im.crop((0, 0, half, im.size[1])).transpose(Image.FLIP_LEFT_RIGHT), (SYM_W - half, 0))
+W, H = im.size
 TOP_R, TOP_CY = 320, 290      # 위쪽 곡선: 반지름, 세로 시작점
 BOT_R, BOT_CY = 215, 551      # 아래쪽 곡선
 GROW = 3                      # 구멍을 바깥으로 넓히는 픽셀 (사진 하늘 잔상 방지)
