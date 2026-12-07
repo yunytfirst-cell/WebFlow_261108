@@ -38,3 +38,25 @@ powershell: SetProcessDPIAware 후 GetWindowRect(flow 창) 와 [Screen]::AllScre
 powershell -NoProfile -Command "Add-Type -AssemblyName System.Windows.Forms; [System.Windows.Forms.Screen]::AllScreens | % { $_.DeviceName + ' ' + $_.Bounds + ' work ' + $_.WorkingArea }"
 ```
 (이 PC: 2560x1440 주 모니터 + 1920x1080 두 대, 2026-11-21. 표시 값은 프로세스 DPI 인식에 따라 물리/논리가 섞일 수 있음)
+
+## 멀티 모니터에서 영상 멈춤 (2026-12-07 사용자 지시 "모니터를 이동하면 화면이 정지된다", v1.14.3)
+
+- **증상**: 창을 다른 모니터로 옮기면 배경 영상과 Trip 창문 영상이 멈춘다. 앱 전체는 멈추지 않는다. 주 모니터로 돌아와도 계속 멈춰 있다.
+- **원인**: video_player_win(2.3.x)의 DX11 렌더러(`Presenter::CheckDeviceState → SetVideoMonitor`)가 모니터가 바뀌면 D3D 장치를 새로 만든다. 그 뒤로 Flutter 텍스처에 프레임을 보내지 못한다.
+  - 배율(DPI) 문제가 아니다. 이 PC는 세 모니터 모두 DPI 120이다.
+  - 처음부터 그 모니터에서 만든 재생기는 잘 돈다.
+- **해결**: `lib/services/monitor_tracker.dart`의 `MonitorTracker`가 모니터 변경을 감지한다. 모니터가 바뀌면 main.dart `_reloadVideosAfterMonitorChange`가 재생기를 **새로 만들고 보던 위치부터 이어서** 재생한다.
+  - 배경 영상: `_updateBackground(resume: true)`.
+  - Trip 창문: `_videoReloadToken`을 늘려 `TripWindow.reloadToken`으로 넘기면 `_load(resume: true)`를 부른다.
+- **감지 방법**:
+  - `onWindowMove`/`onWindowMoved` 이벤트가 오면 0.4초 뒤에 한 번 확인한다.
+  - **2초마다**도 확인한다. window_manager는 마우스로 끌 때(WM_MOVING·WM_EXITSIZEMOVE)만 이벤트를 보내서, Win+Shift+화살표나 SetWindowPos로 옮기면 이벤트가 없기 때문이다.
+- **모니터 구분**: `screen_retriever`의 `Display.id`는 Windows에서 **모두 0**이다(실측). 그래서 작업 영역 왼쪽 위 좌표(`MonitorTracker.keyOf`)로 구분하고, 창 가운데가 든 모니터를 고른다(`indexContaining`, 없으면 가장 가까운 모니터).
+- **재현·확인** (`tools/win_probe.ps1`, PowerShell. 좌표는 물리 픽셀):
+  1. 앱을 실행한다.
+  2. `win_probe.ps1 click 385 76`을 4번 해서 Trip으로 바꾼다. 클릭이 빠질 수 있으니 `shot`으로 모드 이름을 꼭 확인한다.
+  3. `move X Y`로 창을 옮기고, 7초 뒤 1.5초 간격으로 `shot`을 두 장 찍는다.
+  4. 창 가운데 영역 픽셀이 얼마나 바뀌었는지 센다. 0이면 멈춘 것, 약 2000이면 재생 중이다.
+  - 이 PC 모니터: 주 모니터 (0,0) 2560×1440, 아래 모니터 (0,1440) 1920×1080, 왼쪽 세로 모니터 (-1080,0) 1080×1920.
+  - 옮길 위치: 주 모니터 873 231, 아래 모니터 300 1500, 왼쪽 모니터 -900 300.
+- 테스트: `test/monitor_tracker_test.dart` (모니터 고르기, 구분 값).

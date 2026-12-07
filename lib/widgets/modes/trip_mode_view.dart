@@ -6,12 +6,14 @@ import 'trip_window.dart';
 /// 사용자 지시로 뺐다(v1.14.1). 창문은 비율을 지키며 남는 공간을 가득 채운다.
 class TripModeView extends StatelessWidget {
   final String videoPath;
+  final int reloadToken;
   final VoidCallback onIncrement;
   final double opacity;
 
   const TripModeView({
     super.key,
     required this.videoPath,
+    this.reloadToken = 0,
     required this.onIncrement,
     this.opacity = 1.0,
   });
@@ -37,6 +39,7 @@ class TripModeView extends StatelessWidget {
               onTap: onIncrement,
               child: TripWindow(
                 videoPath: videoPath,
+                reloadToken: reloadToken,
                 width: windowWidthFor(constraints.biggest),
               ),
             ),

@@ -10,7 +10,16 @@ class TripWindow extends StatefulWidget {
   final String videoPath;
   final double width;
 
-  const TripWindow({super.key, required this.videoPath, required this.width});
+  /// 값이 바뀌면 영상 재생기를 새로 만들고 보던 위치부터 잇는다
+  /// (다른 모니터로 옮기면 video_player_win 영상이 멈추는 문제, MonitorTracker).
+  final int reloadToken;
+
+  const TripWindow({
+    super.key,
+    required this.videoPath,
+    required this.width,
+    this.reloadToken = 0,
+  });
 
   /// 창 전체 가로:세로 비율 (사진 517×625).
   static const double aspectRatio = 517 / 625;
@@ -54,11 +63,16 @@ class _TripWindowState extends State<TripWindow> {
   @override
   void didUpdateWidget(TripWindow oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.videoPath != widget.videoPath) _load();
+    if (oldWidget.videoPath != widget.videoPath) {
+      _load();
+    } else if (oldWidget.reloadToken != widget.reloadToken) {
+      _load(resume: true);
+    }
   }
 
-  Future<void> _load() async {
+  Future<void> _load({bool resume = false}) async {
     final old = _controller;
+    final Duration? resumeAt = resume ? old?.value.position : null;
     _controller = null;
     if (mounted) setState(() {});
     await old?.dispose();
@@ -71,6 +85,7 @@ class _TripWindowState extends State<TripWindow> {
       await c.initialize();
       await c.setLooping(true);
       await c.setVolume(0.0);
+      if (resumeAt != null) await c.seekTo(resumeAt);
       if (!mounted || widget.videoPath != path) {
         await c.dispose();
         return;

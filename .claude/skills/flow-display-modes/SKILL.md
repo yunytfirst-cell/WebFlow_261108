@@ -26,6 +26,7 @@ main.dart에서 trip은 `switch` 앞에서 `TripModeView`로 먼저 돌려준다
 - 유리 안: 여행배경 영상 `BoxFit.cover`, **소리 없이 반복**. 영상이 없으면 하늘 그라데이션(`0xFFB9C6CC → 0xFFF0C6A0`).
 - 수치는 모두 `TripWindow`의 이름 붙은 상수다.
 - **Trip 모드 앱 배경 = 창문 벽 색 `TripWindow.wallColor`(#2B2620)**. main.dart가 `BackgroundEngine.backgroundColor`를 trip일 때만 바꾼다. 다른 모드는 테마 색이다. PC배경 영상이 있으면 그 영상이 위에 보인다(v1.14.2).
+- 다른 모니터로 옮기면 영상이 멈추는 문제 때문에 `reloadToken`이 바뀌면 재생기를 새로 만들어 보던 위치부터 잇는다(`flow-window`의 '멀티 모니터' 절).
 - 영상 재생기는 **TripWindow가 직접 만들고 dispose**한다. main.dart의 PC배경 재생기와는 따로 있고, Trip 모드가 아니면 재생하지 않는다(실행 속도). 경로가 바뀌면 `didUpdateWidget`에서 다시 불러온다.
 
 ## 설정 '여행배경' (settings_dialog.dart)

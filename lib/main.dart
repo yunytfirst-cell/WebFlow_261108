@@ -25,6 +25,7 @@ import 'widgets/modes/trip_mode_view.dart';
 import 'widgets/modes/trip_window.dart';
 import 'widgets/scaled_area.dart';
 import 'services/trip_background_settings.dart';
+import 'services/monitor_tracker.dart';
 
 import 'services/meta_service.dart';
 import 'services/audio_manager.dart';
@@ -152,6 +153,12 @@ class _MainAreaState extends State<MainArea> with WindowListener {
   String _bgVideoPath = "";
   // 2026-12-07 Trip 모드 창문 안 영상 (설정 '여행배경', 껐다 켜도 기억)
   String _tripVideoPath = "";
+  // 2026-12-07 멀티 모니터: 다른 모니터로 옮기면 영상이 멈추므로 재생기를 새로 만든다.
+  // 값이 바뀌면 TripWindow도 영상을 다시 연다.
+  int _videoReloadToken = 0;
+  late final MonitorTracker _monitorTracker = MonitorTracker(
+    onMonitorChanged: _reloadVideosAfterMonitorChange,
+  );
   double _playbackSpeed = 1.0;
   double _bgOpacity = 1.0;
   double _uiOpacity = 1.0;
@@ -178,6 +185,7 @@ class _MainAreaState extends State<MainArea> with WindowListener {
     if (!kIsWeb &&
         (Platform.isWindows || Platform.isLinux || Platform.isMacOS)) {
       windowManager.addListener(this);
+      _monitorTracker.start();
     }
     _audioManager.init(_isAlarmOn);
     _currentSecondsNotifier.value = _maxSeconds;
@@ -225,6 +233,7 @@ class _MainAreaState extends State<MainArea> with WindowListener {
     if (!kIsWeb &&
         (Platform.isWindows || Platform.isLinux || Platform.isMacOS)) {
       windowManager.removeListener(this);
+      _monitorTracker.dispose();
     }
     _timer?.cancel();
     _clockTimer?.cancel();
@@ -308,6 +317,18 @@ class _MainAreaState extends State<MainArea> with WindowListener {
   }
 
   @override
+  void onWindowMove() => _monitorTracker.windowMoved();
+
+  @override
+  void onWindowMoved() => _monitorTracker.windowMoved();
+
+  void _reloadVideosAfterMonitorChange() {
+    if (!mounted) return;
+    setState(() => _videoReloadToken++);
+    _updateBackground(resume: true);
+  }
+
+  @override
   void onWindowResized() {
     _enforceTransparency();
   }
@@ -324,7 +345,10 @@ class _MainAreaState extends State<MainArea> with WindowListener {
       _metaPointNotifier.value = MetaService.calculateCurrentPoint(history);
   }
 
-  void _updateBackground() async {
+  /// [resume]이면 보던 위치부터 이어서 재생한다(모니터 이동 뒤 다시 만들 때).
+  void _updateBackground({bool resume = false}) async {
+    final Duration? resumeAt =
+        resume ? _videoPlayerController?.value.position : null;
     if (_videoPlayerController != null) {
       await _videoPlayerController!.dispose();
       _videoPlayerController = null;
@@ -338,6 +362,7 @@ class _MainAreaState extends State<MainArea> with WindowListener {
           await vController.setLooping(true);
           await vController.setVolume(_isAlarmOn ? 1.0 : 0.0);
           await vController.setPlaybackSpeed(_playbackSpeed);
+          if (resumeAt != null) await vController.seekTo(resumeAt);
           if (mounted) {
             setState(() {
               _videoPlayerController = vController;
@@ -865,6 +890,7 @@ class _MainAreaState extends State<MainArea> with WindowListener {
             if (_currentMode == DisplayMode.trip) {
               return TripModeView(
                 videoPath: _tripVideoPath,
+                reloadToken: _videoReloadToken,
                 onIncrement: _incrementCounter,
                 opacity: _uiOpacity,
               );
