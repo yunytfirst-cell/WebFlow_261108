@@ -17,6 +17,8 @@ description: Flow 메인 화면 표시 모드(normal·infoBar·timeline·slim·t
 | slim | 타이머 시작 60초 뒤부터 카운터 숫자 + 큰 원 버튼 + CLICK TO COUNT + 사운드·리셋. 그 전에는 normal 화면 | slim_mode_view.dart |
 | trip | 가운데 **비행기 창문만**(v1.14.1부터 CLICK TO COUNT·사운드·리셋 없음). 창문 클릭 = 카운트 +1. 창문 폭 = min(가로×0.95, 세로×0.95×창 비율), 남는 공간을 비율대로 채움(`TripModeView.windowWidthFor`, 최대 폭 제한 없음) | trip_mode_view.dart, trip_window.dart |
 
+**Trip 모드에는 목표·FINISH 2줄이 없다** (v1.16.0 사용자 지시 "trip 모드는 목표, finish 2라인 제거", 다른 모드는 유지 — 사용자 선택). main이 `TopBar(showGoalBars: 모드 != trip)`을 넘기고, TopBar 높이에서 그 줄을 빼므로 비운 만큼 창문 액자가 위로 커진다. 컨트롤 아이콘은 모든 모드에서 왼쪽 세로 줄(`flow-top-bar`의 '화면 배치')이고, 창문은 그 오른쪽 남는 공간을 채운다(겹치지 않음).
+
 main.dart에서 trip은 `switch` 앞에서 `TripModeView`로 먼저 돌려준다(switch의 `case DisplayMode.trip`은 normal과 같이 묶어 둔 자리 채우기).
 
 ## Trip 창문 규격 (v1.14.5: 사용자 사진에서 잘라 낸 PNG 액자)
@@ -59,9 +61,9 @@ main.dart에서 trip은 `switch` 앞에서 `TripModeView`로 먼저 돌려준다
 - `onApply`에 이름 붙은 인자를 추가하면 **테스트의 onApply 클로저(focus_mode_test.dart 등)에도 같은 인자를 넣어야** 컴파일된다.
 
 ## 모든 모드 공통 크기 (2026-12-07 사용자 지시, v1.14.1)
-- **상부 표시부 2/3**: 상단 아이콘 줄, 목표·FINISH, Daily 박스를 포함한 TopBar 전체를 `ScaledArea`(lib/widgets/scaled_area.dart)로 `TopBar.displayScale = 2/3` 배율로 줄여 그린다. TopBar 안의 배치·상수·테스트는 그대로 둔다.
+- **상부 표시부 2/3**: 목표·FINISH, Daily 박스를 포함한 TopBar 전체를(v1.16.0부터 아이콘은 TopBar 밖 ControlColumn, 같은 2/3 크기) `ScaledArea`(lib/widgets/scaled_area.dart)로 `TopBar.displayScale = 2/3` 배율로 줄여 그린다. TopBar 안의 배치·상수·테스트는 그대로 둔다.
   - main.dart가 TopBar에 `maxWidth: 화면폭 / displayScale`을 넘긴다. 그래야 줄인 뒤 화면 폭을 꽉 채운다.
-  - 본문 위 여백도 `× displayScale` 한다.
+  - v1.16.0부터 본문은 Column 안에서 ScaledArea 바로 아래에 온다(본문 위 여백 SizedBox 없음).
   - ScaledArea는 `SizedBox(폭, 높이×scale) > OverflowBox(폭/scale, 높이) > Transform.scale(topLeft)` 순서다. **OverflowBox가 Transform 바깥**이어야 오른쪽 아이콘(설정 등)이 눌린다. 안쪽에 두면 OverflowBox 크기 검사에 걸려 오른쪽 1/3이 안 눌린다.
 - **하단 아이콘 1/2**: `SetGroup.sizeScale = 0.5`를 버튼 크기, 컨테이너 높이, 사이 간격에 곱한다.
 - **버튼 = 반투명 유리(글래스) 효과** (v1.14.2, 모든 모드·모든 ClayButton): 버튼 색(평소 알파 220/255, 누르면 1.0) 위에 아래 효과를 넣는다. 수치는 모두 `_ClayButtonState`의 `glass*` 상수다.
@@ -95,4 +97,5 @@ main.dart에서 trip은 `switch` 앞에서 `TripModeView`로 먼저 돌려준다
 - 2026-12-07 (9차): "플레이 버튼 외곽 원형 시계 카운터 제외" + 질문 답 "링 디자인도 제거해서 전의 버튼으로 복원하고 채우는 것만 적용" → v1.14.8 (기포도 뺌).
 - 2026-12-07 (10차): "플레이 시 원 안 배경 컬러는 그대로, 채우는 컬러만 차오르는 구조인데 왜 원 안 컬러를 수정했지?" → 재생 중 accentColor 전환 제거 → v1.14.9.
 - 2026-12-07 (11차): "하단 리셋을 누르면 실행 중인 영상도 처음 위치로, 플레이 버튼이 동작하면 영상도 동작, 정지하면 정지" + 질문 답 "Trip+PC 배경 둘 다, 멈춰 있을 땐 멈춘 화면" → v1.14.10.
+- 2026-12-07 (12차, 화면 캡처에 빨간 표시): "trip 모드는 목표·finish 2라인 제거, 상단 아이콘 수평열을 수직으로, 컨트롤 라인 아이콘은 항상 위에, 영상 액자를 위로 늘려라" + 질문 답 "컨트롤 = 메인화면 위쪽 1번째(겹침 X), 아이콘은 왼쪽 세로 줄·모든 모드, 목표·FINISH 제거는 Trip만, Daily 박스 유무 오토레이아웃" → v1.16.0.
 - 첨부 이미지는 첫 메시지에 안 붙고 다음 메시지로 올 수 있다. 없으면 먼저 말하고, 오면 그 모양에 맞춘다.

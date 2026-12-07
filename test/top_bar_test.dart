@@ -1,4 +1,6 @@
 import 'package:flow/models/design_theme.dart';
+import 'package:flow/widgets/clay_button.dart';
+import 'package:flow/widgets/control_column.dart';
 import 'package:flow/widgets/daily_schedule_box.dart';
 import 'package:flow/widgets/goal_list_sidebar.dart';
 import 'package:flow/widgets/goal_title_display.dart';
@@ -9,8 +11,69 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  // 2026-11-24: Daily 앞 + 버튼으로 상단 컨트롤을 접고 펼친다
-  testWidgets('상단 + 버튼으로 컨트롤 아이콘을 접고 펼친다', (tester) async {
+  // 2026-12-07 사용자 지시: 컨트롤 아이콘은 화면 왼쪽 세로 한 줄(맨 위 첫 번째), − 로 접고 펼친다
+  testWidgets('컨트롤 아이콘은 왼쪽 세로 줄이고 − 로 접고 펼친다', (tester) async {
+    tester.view.physicalSize = const Size(1280, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    for (final mode in ['trip', 'timeline']) {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Align(
+              alignment: Alignment.topLeft,
+              child: ControlColumn(
+                iconSize: ControlColumn.iconSizeFor(const Size(1280, 800)),
+                onToggleDisplayMode: () {},
+                currentModeName: mode,
+                theme: AppThemeData.getTheme(AppThemeMode.values.first),
+              ),
+            ),
+          ),
+        ),
+      );
+      final order = [
+        find.byTooltip('컨트롤 접기'),
+        find.byTooltip('Daily 스케줄'),
+        find.byTooltip('알아차림'),
+        find.ancestor(of: find.text(mode.toUpperCase()), matching: find.byType(ClayButton)),
+        find.byTooltip(RegExp('^테마')),
+        find.byTooltip('메모장'),
+        find.byTooltip('끝장 리스트'),
+        find.byTooltip('설정'),
+      ];
+      // 위에서 아래로 차례대로, 모두 같은 열(가운데 x 같음)
+      final x = tester.getCenter(order.first).dx;
+      for (var i = 1; i < order.length; i++) {
+        expect(tester.getRect(order[i]).top,
+            greaterThan(tester.getRect(order[i - 1]).bottom - 0.5),
+            reason: '$i');
+        expect(tester.getCenter(order[i]).dx, moreOrLessEquals(x, epsilon: 1));
+      }
+      // 열 폭은 모드 이름과 상관없이 같다
+      expect(tester.getSize(find.byType(ControlColumn)).width,
+          moreOrLessEquals(ControlColumn.outerWidthFor(
+              ControlColumn.iconSizeFor(const Size(1280, 800))), epsilon: 0.5));
+      expect(tester.takeException(), isNull);
+    }
+
+    // 접어도 − 버튼은 같은 자리·크기 그대로 (2026-11-24 사용자 지적)
+    final daily = find.byTooltip('Daily 스케줄');
+    final theme = find.byTooltip(RegExp('^테마'));
+    final toggleRect = tester.getRect(find.byTooltip('컨트롤 접기'));
+    await tester.tap(find.byTooltip('컨트롤 접기'));
+    await tester.pump();
+    expect(daily.hitTestable(), findsNothing);
+    expect(theme.hitTestable(), findsNothing);
+    expect(tester.getRect(find.byTooltip('컨트롤 펼치기')), toggleRect);
+    await tester.tap(find.byTooltip('컨트롤 펼치기'));
+    await tester.pump();
+    expect(daily.hitTestable(), findsOneWidget);
+    expect(tester.getRect(find.byTooltip('컨트롤 접기')), toggleRect);
+  });
+
+  testWidgets('목표·STEP 바는 같은 폭·크기, Trip(showGoalBars false)이면 없고 높이가 준다', (tester) async {
     tester.view.physicalSize = const Size(1280, 800);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
@@ -18,154 +81,83 @@ void main() {
     final controller = ScrollController();
     addTearDown(controller.dispose);
 
-    await tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(
-          body: TopBar(
-            selectedSubGoal: '',
-            sidebarGoals: const [],
-            scrollController: controller,
-            maxWidth: 1280,
-            maxHeight: 800,
-            onClose: () {},
-            onToggleDisplayMode: () {},
-            currentModeName: 'focus',
-            theme: AppThemeData.getTheme(AppThemeMode.values.first),
-            currentTime: DateTime(2026, 11, 24, 9),
+    Widget bar({bool goals = true, bool daily = false}) => MaterialApp(
+          home: Scaffold(
+            body: Align(
+              alignment: Alignment.topLeft,
+              child: TopBar(
+                selectedSubGoal: '',
+                sidebarGoals: const [],
+                scrollController: controller,
+                maxWidth: 1280,
+                maxHeight: 800,
+                onClose: () {},
+                theme: AppThemeData.getTheme(AppThemeMode.values.first),
+                currentTime: DateTime(2026, 11, 24, 9),
+                showGoalBars: goals,
+                showDailyScheduleBox: daily,
+              ),
+            ),
           ),
-        ),
-      ),
-    );
-
-    final daily = find.byTooltip('Daily 스케줄');
-    // 컨트롤 행 위쪽 여백(창 위 끝에서 24 이상 떨어짐)
-    expect(tester.getTopLeft(daily).dy, greaterThanOrEqualTo(TopBar.topGap));
-    final theme = find.byTooltip(RegExp('^테마'));
-    expect(daily, findsOneWidget);
-    // + 버튼은 Daily 앞(왼쪽)
-    expect(
-      tester.getCenter(find.byTooltip('컨트롤 접기')).dx,
-      lessThan(tester.getCenter(daily).dx),
-    );
-    expect(theme, findsOneWidget);
-
-    // 목표바(티커·목표 제목)는 −/+ 버튼 왼쪽 끝 ~ 설정 아이콘 오른쪽 끝에 맞춘다
+        );
+    await tester.pumpWidget(bar());
     await tester.pump();
-    final toggleLeft = tester.getTopLeft(find.byTooltip('컨트롤 접기')).dx;
-    final settingsRight = tester.getTopRight(find.byTooltip('설정')).dx;
-    for (final bar in [
-      find.byType(TopBarTicker),
-      find.byType(GoalTitleDisplay),
-    ]) {
-      expect(
-        tester.getTopLeft(bar).dx,
-        moreOrLessEquals(toggleLeft, epsilon: 1),
-      );
-      expect(
-        tester.getTopRight(bar).dx,
-        moreOrLessEquals(settingsRight, epsilon: 1),
-      );
-    }
-    // 목표 표시바와 STEP(티커) 바는 크기가 같다
-    final titleSize = tester.getSize(find.byType(GoalTitleDisplay));
-    final tickerSize = tester.getSize(find.byType(TopBarTicker));
-    expect(titleSize.width, moreOrLessEquals(tickerSize.width, epsilon: 0.5));
-    expect(titleSize.height, moreOrLessEquals(tickerSize.height, epsilon: 0.5));
-    // 2026-11-25 사용자 지시: STEP > 박스 글자는 목표 박스 글자의 2/3 (박스 크기는 그대로)
+    expect(tester.getTopLeft(find.byType(GoalTitleDisplay)).dy,
+        greaterThanOrEqualTo(TopBar.topGap));
+    final titleRect = tester.getRect(find.byType(GoalTitleDisplay));
+    final tickerRect = tester.getRect(find.byType(TopBarTicker));
+    expect(titleRect.left, moreOrLessEquals(tickerRect.left, epsilon: 0.5));
+    expect(titleRect.width, moreOrLessEquals(tickerRect.width, epsilon: 0.5));
+    expect(titleRect.height, moreOrLessEquals(tickerRect.height, epsilon: 0.5));
+    expect(tickerRect.top, greaterThanOrEqualTo(titleRect.bottom));
+    expect(tickerRect.bottom,
+        lessThanOrEqualTo(tester.getSize(find.byType(TopBar)).height));
+    // 2026-11-25 사용자 지시: STEP > 박스 글자는 목표 박스 글자의 2/3
     expect(TopBarTicker.textScale, 2 / 3);
-    // 2026-11-25 사용자 지시: "ITEM FINISH" 글자 대신 깃발 아이콘(FINISH). 🎯 전에는 STEP 박스 오른쪽 끝
     expect(find.text('ITEM FINISH'), findsNothing);
     final flag = find.byType(FinishFlagIcon);
     expect(flag, findsOneWidget);
     expect(find.text('FINISH'), findsOneWidget);
-    expect(
-      tester.getTopRight(flag).dx,
-      moreOrLessEquals(tester.getTopRight(find.byType(TopBarTicker)).dx, epsilon: 1),
-    );
-    // 2026-11-25 사용자 지시 "아이콘 1.5배": 박스 높이의 0.95×1.5, 아래 끝은 박스 아래 끝, 위로 넘침
-    final tickerBox = tester.getRect(find.byType(TopBarTicker));
+    expect(tester.getTopRight(flag).dx,
+        moreOrLessEquals(tickerRect.right, epsilon: 1));
     final flagBox = tester.getRect(flag);
-    expect(
-      flagBox.height,
-      moreOrLessEquals(tickerBox.height * 0.95, epsilon: 0.5),
-    );
-    // 깃발 가운데(아이콘 위 72%의 가운데)가 박스 가운데 = STEP 글자 가운데
-    expect(
-      flagBox.top + flagBox.height * 0.36,
-      moreOrLessEquals(tickerBox.center.dy, epsilon: 0.5),
-    );
-    // 커져도 상단 컨트롤 아이콘과 겹치지 않는다
-    expect(
-      flagBox.top,
-      greaterThan(tester.getBottomLeft(find.byTooltip('설정')).dy),
-    );
-    // 위 목표 박스와도 겹치지 않는다
-    expect(
-      flagBox.top,
-      greaterThanOrEqualTo(tester.getRect(find.byType(GoalTitleDisplay)).bottom),
-    );
-
-    // 2026-11-25 사용자 지시: "목표:" 글자 대신 과녁 아이콘, FINISH 아이콘과 같은 크기
+    expect(flagBox.height, moreOrLessEquals(tickerRect.height * 0.95, epsilon: 0.5));
+    expect(flagBox.top + flagBox.height * 0.36,
+        moreOrLessEquals(tickerRect.center.dy, epsilon: 0.5));
+    expect(flagBox.top, greaterThanOrEqualTo(titleRect.bottom));
+    // 과녁 아이콘 = 깃발 크기, "목표>" 글자 = STEP 글자 크기, 박스 오른쪽 끝
     expect(find.text('목표: '), findsNothing);
-    final target = find.byWidgetPredicate(
-      (w) =>
-          w is Image &&
-          w.image is AssetImage &&
-          (w.image as AssetImage).assetName == GoalTitleDisplay.iconAsset,
-    );
+    final target = find.byWidgetPredicate((w) =>
+        w is Image &&
+        w.image is AssetImage &&
+        (w.image as AssetImage).assetName == GoalTitleDisplay.iconAsset);
     expect(target, findsOneWidget);
     final targetBox = tester.getRect(target);
     expect(targetBox.height, moreOrLessEquals(flagBox.height, epsilon: 0.5));
-    // 🎯 전에는 목표 박스 오른쪽 끝에 있고, 위 설정 아이콘·아래 깃발과 겹치지 않는다
-    final goalBox = tester.getRect(find.byType(GoalTitleDisplay));
-    // 2026-11-26 사용자 지시: 아이콘 바로 뒤에 "목표" 글자, 그 글자가 박스 오른쪽 끝
-    final labelBox = tester.getRect(find.text(GoalTitleDisplay.label));
-    // 2026-11-26 사용자 지시: "목표>" 글자 크기 = 하단 STEP 글자 크기
     expect(GoalTitleDisplay.label, '목표>');
     final goalFont = tester.widget<GoalTitleDisplay>(find.byType(GoalTitleDisplay)).fontSize;
-    expect(
-      tester.widget<Text>(find.text(GoalTitleDisplay.label)).style!.fontSize,
-      moreOrLessEquals(goalFont * TopBarTicker.textScale),
-    );
-    expect(labelBox.right, moreOrLessEquals(goalBox.right, epsilon: 0.5));
+    expect(tester.widget<Text>(find.text(GoalTitleDisplay.label)).style!.fontSize,
+        moreOrLessEquals(goalFont * TopBarTicker.textScale));
+    final labelBox = tester.getRect(find.text(GoalTitleDisplay.label));
+    expect(labelBox.right, moreOrLessEquals(titleRect.right, epsilon: 1));
     expect(labelBox.left, greaterThan(targetBox.right));
-    expect(labelBox.left - targetBox.right, lessThan(targetBox.width));
-    expect(
-      targetBox.top,
-      greaterThanOrEqualTo(tester.getBottomLeft(find.byTooltip('설정')).dy),
-    );
     expect(targetBox.bottom, lessThanOrEqualTo(flagBox.top));
+    final fullHeight = tester.getSize(find.byType(TopBar)).height;
 
-    // 2026-11-25 사용자 지시: 아이콘 행~목표 박스 간격을 1/2로(목표 박스를 위로), STEP 박스 위치는 그대로
-    final tickerRect = tester.getRect(find.byType(TopBarTicker));
-    final goalRect = tester.getRect(find.byType(GoalTitleDisplay));
-    final oldGoalTop = tickerRect.top - 10 - goalRect.height;
-    expect(goalRect.top, lessThan(oldGoalTop - 1));
-    // 옮긴 거리 = 남은 간격 → 아이콘 행 아래 끝 = 2*새 위치 - 예전 위치, 아이콘들은 그 위에 있다
-    final rowBottom = 2 * goalRect.top - oldGoalTop;
-    expect(
-      tester.getBottomLeft(find.byTooltip('설정')).dy,
-      lessThanOrEqualTo(rowBottom + 0.5),
-    );
-    expect(rowBottom, lessThan(goalRect.top));
-
-    // 접어도 + 버튼은 − 버튼이 있던 자리·크기 그대로 (2026-11-24 사용자 지적)
-    final toggleRect = tester.getRect(find.byTooltip('컨트롤 접기'));
-    await tester.tap(find.byTooltip('컨트롤 접기'));
-    await tester.pump();
-    expect(daily.hitTestable(), findsNothing);
-    expect(theme.hitTestable(), findsNothing);
-    expect(find.byTooltip('컨트롤 펼치기'), findsOneWidget);
-    expect(tester.getRect(find.byTooltip('컨트롤 펼치기')), toggleRect);
-
-    await tester.tap(find.byTooltip('컨트롤 펼치기'));
-    await tester.pump();
-    expect(daily.hitTestable(), findsOneWidget);
-    expect(tester.getRect(find.byTooltip('컨트롤 접기')), toggleRect);
+    // Trip: 목표·FINISH 없음, 높이는 그만큼 준다
+    await tester.pumpWidget(bar(goals: false));
+    expect(find.byType(GoalTitleDisplay), findsNothing);
+    expect(find.byType(TopBarTicker), findsNothing);
+    final tripHeight = tester.getSize(find.byType(TopBar)).height;
+    expect(tripHeight, lessThan(fullHeight - tickerRect.height * 2));
+    // Daily 박스가 생기면 그만큼 커진다 (오토레이아웃)
+    await tester.pumpWidget(bar(goals: false, daily: true));
+    expect(tester.getSize(find.byType(TopBar)).height,
+        moreOrLessEquals(tripHeight + TopBar.dailyBoxHeight + TopBar.dailyGap));
     expect(tester.takeException(), isNull);
   });
 
-  // 2026-11-24: Daily 스케줄 표시바도 −버튼 왼쪽 끝 ~ 설정 오른쪽 끝, 현재 시간은 왼쪽 끝
+  // Daily 스케줄 표시바는 목표·STEP 바와 같은 폭, 현재 시간은 왼쪽 끝
   testWidgets('Daily 스케줄 표시바 정렬과 현재 시간 위치', (tester) async {
     tester.view.physicalSize = const Size(1280, 800);
     tester.view.devicePixelRatio = 1;
@@ -184,8 +176,6 @@ void main() {
             maxWidth: 1280,
             maxHeight: 800,
             onClose: () {},
-            onToggleDisplayMode: () {},
-            currentModeName: 'focus',
             theme: AppThemeData.getTheme(AppThemeMode.values.first),
             currentTime: DateTime(2026, 11, 24, 9, 5),
             showDailyScheduleBox: true,
@@ -197,17 +187,12 @@ void main() {
     await tester.pump();
 
     final box = find.byType(DailyScheduleBox);
-    expect(
-      tester.getTopLeft(box).dx,
-      moreOrLessEquals(
-        tester.getTopLeft(find.byTooltip('컨트롤 접기')).dx,
-        epsilon: 1,
-      ),
-    );
-    expect(
-      tester.getTopRight(box).dx,
-      moreOrLessEquals(tester.getTopRight(find.byTooltip('설정')).dx, epsilon: 1),
-    );
+    // Daily 박스 = 목표·STEP 바와 같은 왼쪽·오른쪽 끝, 그 위에 있다
+    final ticker = tester.getRect(find.byType(TopBarTicker));
+    expect(tester.getTopLeft(box).dx, moreOrLessEquals(ticker.left, epsilon: 1));
+    expect(tester.getTopRight(box).dx, moreOrLessEquals(ticker.right, epsilon: 1));
+    expect(tester.getBottomLeft(box).dy,
+        lessThanOrEqualTo(tester.getRect(find.byType(GoalTitleDisplay)).top));
     final timeX = tester.getTopLeft(find.text('09:05')).dx;
     // 시계 아이콘·감싸는 박스 없음, 색 칸은 박스 왼쪽 끝에서 시작
     expect(find.byIcon(Icons.access_time_filled), findsNothing);
@@ -257,8 +242,6 @@ void main() {
               maxWidth: 1280,
               maxHeight: 800,
               onClose: () {},
-              onToggleDisplayMode: () {},
-              currentModeName: 'focus',
               theme: AppThemeData.getTheme(AppThemeMode.values.first),
               currentTime: DateTime(2026, 11, 25, 9),
             ),

@@ -53,8 +53,6 @@ void main() {
                     maxWidth: c.maxWidth,
                     maxHeight: c.maxHeight,
                     onClose: () {},
-                    onToggleDisplayMode: () {},
-                    currentModeName: 'focus',
                     theme: theme,
                     currentTime: DateTime(2026, 11, 25, 9),
                   ),

@@ -2,7 +2,9 @@ import 'package:flow/models/design_theme.dart';
 import 'package:flow/widgets/awareness_list_sidebar.dart';
 import 'package:flow/widgets/goal_list_sidebar.dart';
 import 'package:flow/widgets/target_name_field.dart';
+import 'package:flow/widgets/control_column.dart';
 import 'package:flow/widgets/top_bar.dart';
+import 'package:flow/widgets/top_bar_ticker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -54,8 +56,6 @@ void main() {
                 maxWidth: size.width,
                 maxHeight: size.height,
                 onClose: () {},
-                onToggleDisplayMode: () {},
-                currentModeName: 'focus',
                 theme: AppThemeData.getTheme(AppThemeMode.values.first),
                 currentTime: DateTime(2026, 11, 25, 9),
               ),
@@ -64,12 +64,12 @@ void main() {
           await tester.pumpAndSettle();
           final where = '창 $size, 글자 $scale, 보내기 ${selected.isNotEmpty}';
           expect(tester.takeException(), isNull, reason: where);
-          // 컨트롤 아이콘(설정)은 창 안에 있어야 한다
-          final settings = tester.getRect(find.byTooltip('설정'));
+          // 목표·STEP 바는 창 안에 있어야 한다
+          final ticker = tester.getRect(find.byType(TopBarTicker));
           expect(
-            settings.left >= 0 && settings.right <= size.width,
+            ticker.left >= 0 && ticker.right <= size.width,
             isTrue,
-            reason: '$where 설정 아이콘 $settings',
+            reason: '$where STEP 바 $ticker',
           );
         }
       }
@@ -77,6 +77,39 @@ void main() {
     // STEP 글 마퀴 타이머가 남지 않게 화면을 비우고 시간을 흘린다
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 10));
+  });
+
+  // 2026-12-07: 왼쪽 세로 컨트롤 아이콘 줄은 창이 낮아도 창 안에 다 보인다(줄어든다)
+  testWidgets('세로 컨트롤 아이콘: 창 크기·글자 크기가 바뀌어도 창 안에 있다', (tester) async {
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    for (final size in [...windows, const Size(800, 400)]) {
+      for (final scale in textScales) {
+        setWindow(tester, size);
+        await tester.pumpWidget(
+          app(
+            size,
+            scale,
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                ControlColumn(
+                  iconSize: ControlColumn.iconSizeFor(size),
+                  onToggleDisplayMode: () {},
+                  currentModeName: 'timeline',
+                  theme: AppThemeData.getTheme(AppThemeMode.values.first),
+                ),
+              ],
+            ),
+          ),
+        );
+        final where = '창 $size, 글자 $scale';
+        expect(tester.takeException(), isNull, reason: where);
+        final settings = tester.getRect(find.byTooltip('설정'));
+        expect(settings.bottom <= size.height && settings.left >= 0, isTrue,
+            reason: '$where 설정 아이콘 $settings');
+      }
+    }
   });
 
   testWidgets('두 리스트 사이드바: 창 크기·글자 크기가 바뀌어도 넘치지 않는다', (tester) async {

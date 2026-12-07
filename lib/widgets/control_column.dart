@@ -1,0 +1,195 @@
+import 'package:flutter/material.dart';
+import 'clay_button.dart';
+import '../models/design_theme.dart';
+
+/// 메인 화면 컨트롤 아이콘 (2026-12-07 사용자 지시, 모든 모드):
+/// 예전 상단 가로 줄을 화면 왼쪽 **세로 한 줄**로 바꿨다. 화면 맨 위 첫 번째 자리이고,
+/// main.dart가 `Row[ControlColumn, 나머지 화면]`으로 둬서 다른 요소와 겹치지 않는다.
+/// 순서: − 접기 · Daily · 알아차림 · 모드 ‖ 간격 ‖ 테마 · 메모 · 끝장 리스트 · 설정.
+/// 창이 낮으면 FittedBox로 전체를 줄인다(오토레이아웃).
+class ControlColumn extends StatefulWidget {
+  final VoidCallback? onDailyPressed;
+  final VoidCallback? onMemoPressed;
+  final VoidCallback? onToggleSiderbar;
+  final VoidCallback? onToggleAwarenessSidebar;
+  final VoidCallback? onSettingsPressed;
+  final VoidCallback? onToggleTheme;
+  final VoidCallback onToggleDisplayMode;
+  final String currentModeName;
+  final AppThemeData theme;
+
+  /// 버튼 지름(화면에 그려지는 크기). [iconSizeFor]로 정한다.
+  final double iconSize;
+
+  const ControlColumn({
+    super.key,
+    this.onDailyPressed,
+    this.onMemoPressed,
+    this.onToggleSiderbar,
+    this.onToggleAwarenessSidebar,
+    this.onSettingsPressed,
+    this.onToggleTheme,
+    required this.onToggleDisplayMode,
+    required this.currentModeName,
+    required this.theme,
+    required this.iconSize,
+  });
+
+  /// 버튼 사이 간격 (버튼 지름 대비). 예전 가로 줄 12 / 아이콘 35 ≈ 0.34.
+  static const double gapRatio = 0.34;
+
+  /// 모드·테마 사이 큰 간격 (버튼 지름 대비). 예전 70 / 35 = 2.
+  static const double modeThemeGapRatio = 2.0;
+
+  /// 열 폭 = 버튼 지름 × 이 값. 모드 버튼(아이콘+글자)이 이 폭 안에서 줄어든다.
+  /// 모드 이름이 바뀌어도 열 폭(= 나머지 화면 폭)이 그대로다.
+  static const double widthRatio = 2.6;
+
+  /// 화면 왼쪽·위 여백 (버튼 지름 대비)
+  static const double edgeGapRatio = 0.3;
+
+  /// 예전 상단 가로 줄과 같은 크기 규칙: 기준 길이(창 폭·높이) × 0.28 × 2/3, 다시 상부 2/3 배율.
+  static double iconSizeFor(Size screen) {
+    const double displayScale = 2 / 3;
+    final double width = (screen.width / displayScale - 40).clamp(200.0, 800.0);
+    final double height = 24.0 + (screen.height * 0.25).clamp(90.0, 165.0);
+    final double ref = width < height ? width : height;
+    return ref * 0.28 * (2 / 3) * displayScale;
+  }
+
+  /// 열이 차지하는 폭(양옆 여백 포함). main.dart가 나머지 화면 폭을 계산할 때 쓴다.
+  static double outerWidthFor(double iconSize) =>
+      iconSize * widthRatio + iconSize * edgeGapRatio * 2;
+
+  @override
+  State<ControlColumn> createState() => _ControlColumnState();
+}
+
+class _ControlColumnState extends State<ControlColumn> {
+  // 2026-11-24 사용자 지시: − 버튼으로 나머지 아이콘을 접고 펼친다 (앱 실행 중에만 기억).
+  // 접어도 버튼 자리는 그대로 둬서 − 버튼 위치가 바뀌지 않는다.
+  bool _expanded = true;
+
+  Widget _keep(Widget child) => Visibility(
+    visible: _expanded,
+    maintainSize: true,
+    maintainAnimation: true,
+    maintainState: true,
+    child: child,
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    final double s = widget.iconSize;
+    final double colWidth = s * ControlColumn.widthRatio;
+    final double edge = s * ControlColumn.edgeGapRatio;
+    final gap = SizedBox(height: s * ControlColumn.gapRatio);
+    final t = widget.theme;
+
+    Widget button(
+      IconData icon,
+      VoidCallback? onPressed,
+      String tooltip,
+      Color color, {
+      bool circle = false,
+    }) => ClayButton(
+      icon: icon,
+      onPressed: onPressed,
+      tooltip: tooltip,
+      size: s,
+      baseColor: color,
+      isCircle: circle,
+      textColor: t.textColor,
+    );
+
+    final column = Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        ClayButton(
+          icon: _expanded ? Icons.remove : Icons.add,
+          onPressed: () => setState(() => _expanded = !_expanded),
+          tooltip: _expanded ? "컨트롤 접기" : "컨트롤 펼치기",
+          size: s,
+          baseColor: t.primaryColor,
+          textColor: t.textColor,
+        ),
+        for (final w in [
+          gap,
+          button(
+            Icons.calendar_today_rounded,
+            widget.onDailyPressed,
+            "Daily 스케줄",
+            t.accentColor,
+          ),
+          gap,
+          button(
+            Icons.psychology_outlined,
+            widget.onToggleAwarenessSidebar,
+            "알아차림",
+            t.primaryColor,
+          ),
+          gap,
+          SizedBox(
+            width: colWidth,
+            height: s,
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: ClayButton(
+                icon: Icons.dashboard_customize,
+                label: widget.currentModeName.toUpperCase(),
+                onPressed: widget.onToggleDisplayMode,
+                size: s,
+                baseColor: t.backgroundColor,
+                textColor: t.textColor,
+              ),
+            ),
+          ),
+          SizedBox(height: s * ControlColumn.modeThemeGapRatio),
+          button(
+            Icons.palette_outlined,
+            widget.onToggleTheme,
+            "테마: ${t.name}",
+            t.accentColor,
+          ),
+          gap,
+          button(
+            Icons.edit,
+            widget.onMemoPressed,
+            "메모장",
+            t.primaryColor,
+            circle: true,
+          ),
+          gap,
+          button(
+            Icons.app_registration_rounded,
+            widget.onToggleSiderbar,
+            "끝장 리스트",
+            t.backgroundColor,
+            circle: true,
+          ),
+          gap,
+          button(
+            Icons.settings_suggest_rounded,
+            widget.onSettingsPressed,
+            "설정",
+            t.accentColor,
+            circle: true,
+          ),
+        ])
+          _keep(w),
+      ],
+    );
+
+    return Padding(
+      padding: EdgeInsets.fromLTRB(edge, edge, edge, edge),
+      child: SizedBox(
+        width: colWidth,
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.topCenter,
+          child: SizedBox(width: colWidth, child: column),
+        ),
+      ),
+    );
+  }
+}

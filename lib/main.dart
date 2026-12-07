@@ -23,6 +23,7 @@ import 'widgets/modes/info_bar_mode_view.dart';
 import 'widgets/modes/timeline_mode_view.dart';
 import 'widgets/modes/slim_mode_view.dart';
 import 'widgets/modes/trip_mode_view.dart';
+import 'widgets/control_column.dart';
 import 'widgets/scaled_area.dart';
 import 'services/trip_background_settings.dart';
 import 'services/monitor_tracker.dart';
@@ -72,11 +73,17 @@ Future<Rect> _initialWindowBounds() async {
     final all = await screenRetriever.getAllDisplays();
     final Offset pos = display.visiblePosition ?? Offset.zero;
     final Size size = display.visibleSize ?? display.size;
-    final Size desired = fitToSmallestScreen(kDesiredWindowSize, all.map((d) => d.visibleSize ?? d.size));
+    final Size desired = fitToSmallestScreen(
+      kDesiredWindowSize,
+      all.map((d) => d.visibleSize ?? d.size),
+    );
     return fitWindowToScreen(desired: desired, workArea: pos & size);
   } catch (_) {
     // 모니터 정보를 못 읽으면 작은 화면(1280x680)에도 들어가는 크기로 띄운다.
-    return fitWindowToScreen(desired: kDesiredWindowSize, workArea: const Rect.fromLTWH(0, 0, 1280, 680));
+    return fitWindowToScreen(
+      desired: kDesiredWindowSize,
+      workArea: const Rect.fromLTWH(0, 0, 1280, 680),
+    );
   }
 }
 
@@ -135,7 +142,8 @@ class _MainAreaState extends State<MainArea> with WindowListener {
   String? _sidebarFilePath;
   List<GoalItem> _sidebarGoals = [GoalItem()];
   final Map<String, int> _sidebarRunRecords = {}; // 끝장 리스트 실행 카운터 기록
-  final Map<String, int> _awarenessRunRecords = {}; // 알아차림 리스트 실행 카운터 기록 (끝장 리스트와 별개)
+  final Map<String, int> _awarenessRunRecords =
+      {}; // 알아차림 리스트 실행 카운터 기록 (끝장 리스트와 별개)
   // 기간 박스(시작·끝 날짜): 사이드바를 닫아도 유지, 두 리스트 따로
   final ListPeriod _sidebarPeriod = ListPeriod();
   final ListPeriod _awarenessPeriod = ListPeriod();
@@ -157,6 +165,7 @@ class _MainAreaState extends State<MainArea> with WindowListener {
   // 2026-12-07 멀티 모니터: 다른 모니터로 옮기면 영상이 멈추므로 재생기를 새로 만든다.
   // 값이 바뀌면 TripWindow도 영상을 다시 연다.
   int _videoReloadToken = 0;
+
   /// 리셋 버튼을 누를 때마다 1 오른다 → Trip 영상을 처음 위치로 (v1.14.10).
   int _videoRestartToken = 0;
   late final MonitorTracker _monitorTracker = MonitorTracker(
@@ -359,8 +368,9 @@ class _MainAreaState extends State<MainArea> with WindowListener {
 
   /// [resume]이면 보던 위치부터 이어서 재생한다(모니터 이동 뒤 다시 만들 때).
   void _updateBackground({bool resume = false}) async {
-    final Duration? resumeAt =
-        resume ? _videoPlayerController?.value.position : null;
+    final Duration? resumeAt = resume
+        ? _videoPlayerController?.value.position
+        : null;
     if (_videoPlayerController != null) {
       await _videoPlayerController!.dispose();
       _videoPlayerController = null;
@@ -629,117 +639,138 @@ class _MainAreaState extends State<MainArea> with WindowListener {
                   backgroundColor: BackgroundEngine.appBackgroundColor,
                 ),
                 SafeArea(
-                  child: Column(
+                  // 2026-12-07 사용자 지시(모든 모드): 컨트롤 아이콘 = 왼쪽 세로 줄, 화면 맨 위 첫 번째.
+                  // 나머지(Daily·목표·STEP·본문·하단 버튼)는 그 오른쪽에 쌓아 겹치지 않는다.
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      SizedBox(
-                        // 상단바 위 여백(TopBar.topGap)만큼 본문도 내린다
-                        // 2026-12-07 상부 표시부 2/3 축소에 맞춰 본문 시작 높이도 같은 배율
-                        height:
-                            (TopBar.topGap +
-                                (screenSize.height * 0.24).clamp(85.0, 160.0) +
-                                (_showDailyScheduleBox ? 112.0 : 0.0)) *
-                            TopBar.displayScale,
+                      ControlColumn(
+                        iconSize: ControlColumn.iconSizeFor(screenSize),
+                        onDailyPressed: _openDailyScheduleDialog,
+                        onMemoPressed: _openVirtualNotepad,
+                        onToggleSiderbar: () => setState(() {
+                          _showSidebar = !_showSidebar;
+                          if (_showSidebar) {
+                            _awarenessSidebarOnTop = false;
+                          }
+                        }),
+                        onToggleAwarenessSidebar: () => setState(() {
+                          _showAwarenessSidebar = !_showAwarenessSidebar;
+                          if (_showAwarenessSidebar) {
+                            _awarenessSidebarOnTop = true;
+                          }
+                        }),
+                        onSettingsPressed: _showTimeEditDialog,
+                        onToggleTheme: _toggleTheme,
+                        onToggleDisplayMode: _toggleDisplayMode,
+                        currentModeName: _currentMode.name,
+                        theme: _currentTheme,
                       ),
                       Expanded(
-                        child: AnimatedSwitcher(
-                          duration: const Duration(milliseconds: 500),
-                          child: _buildModeContent(constraints),
+                        child: LayoutBuilder(
+                          builder: (context, area) {
+                            final double barMaxWidth =
+                                area.maxWidth / TopBar.displayScale;
+                            // Trip 모드: 목표·FINISH 2줄 없음 → 비운 높이만큼 창문 액자가 커진다
+                            final bool showGoalBars =
+                                _currentMode != DisplayMode.trip;
+                            return Column(
+                              children: [
+                                // 상부 표시부 2/3 축소 (2026-12-07). 높이는 보이는 것만큼(Daily 유무, Trip 여부)
+                                ScaledArea(
+                                  scale: TopBar.displayScale,
+                                  unscaledHeight: TopBar.heightFor(
+                                    barMaxWidth,
+                                    screenSize.height,
+                                    showDailyScheduleBox: _showDailyScheduleBox,
+                                    showGoalBars: showGoalBars,
+                                  ),
+                                  child: TopBar(
+                                    selectedSubGoal: _selectedSubGoal,
+                                    sidebarGoals: _mainFromAwareness
+                                        ? _awarenessItems
+                                        : _sidebarGoals,
+                                    scrollController: _subGoalScrollController,
+                                    maxWidth: barMaxWidth,
+                                    maxHeight: screenSize.height,
+                                    onClose: () =>
+                                        setState(() => _selectedSubGoal = ""),
+                                    theme: _currentTheme,
+                                    sidebarTitle: _sidebarTitle,
+                                    showGoalBars: showGoalBars,
+                                    showDailyScheduleBox: _showDailyScheduleBox,
+                                    dailySchedule: _dailySchedule,
+                                    currentTime: _currentTime,
+                                    onCloseDailyScheduleBox: () => setState(
+                                      () => _showDailyScheduleBox = false,
+                                    ),
+                                    onOpenDailyScheduleEditor:
+                                        _openDailyScheduleDialog,
+                                  ),
+                                ),
+                                Expanded(
+                                  child: AnimatedSwitcher(
+                                    duration: const Duration(milliseconds: 500),
+                                    child: _buildModeContent(constraints),
+                                  ),
+                                ),
+                                ValueListenableBuilder<int>(
+                                  valueListenable: _currentSecondsNotifier,
+                                  builder: (context, seconds, _) =>
+                                      ValueListenableBuilder<bool>(
+                                        valueListenable: _isRunningNotifier,
+                                        builder: (context, isRunning, _) {
+                                          if (_currentMode ==
+                                                  DisplayMode.slim &&
+                                              (_sessionStartTimeInSeconds -
+                                                      seconds >=
+                                                  60) &&
+                                              isRunning) {
+                                            return const SizedBox.shrink();
+                                          }
+                                          return SetGroup(
+                                            isRunning: isRunning,
+                                            onToggle: () {
+                                              if (seconds <= 0) {
+                                                _currentSecondsNotifier.value =
+                                                    _maxSeconds;
+                                                setState(
+                                                  () => _clickMarkers = [],
+                                                );
+                                              }
+                                              _isRunningNotifier.value =
+                                                  !_isRunningNotifier.value;
+                                              if (!_isRunningNotifier.value)
+                                                _finalizeAndSync();
+                                            },
+                                            onReset: _resetTimer,
+                                            isAlarmOn: _isAlarmOn,
+                                            onToggleSound: _toggleVideoSound,
+                                            theme: _currentTheme,
+                                            screenMaxHeight:
+                                                constraints.maxHeight,
+                                            screenMaxWidth:
+                                                constraints.maxWidth,
+                                            progress: _maxSeconds > 0
+                                                ? ((_maxSeconds - seconds) /
+                                                          _maxSeconds)
+                                                      .clamp(0.0, 1.0)
+                                                : 0.0,
+                                            playScale:
+                                                _currentMode == DisplayMode.trip
+                                                ? SetGroup.tripPlayScale
+                                                : 1.0,
+                                          );
+                                        },
+                                      ),
+                                ),
+                                SizedBox(height: constraints.maxHeight * 0.02),
+                              ],
+                            );
+                          },
                         ),
                       ),
-                      ValueListenableBuilder<int>(
-                        valueListenable: _currentSecondsNotifier,
-                        builder: (context, seconds, _) =>
-                            ValueListenableBuilder<bool>(
-                              valueListenable: _isRunningNotifier,
-                              builder: (context, isRunning, _) {
-                                if (_currentMode == DisplayMode.slim &&
-                                    (_sessionStartTimeInSeconds - seconds >=
-                                        60) &&
-                                    isRunning) {
-                                  return const SizedBox.shrink();
-                                }
-                                return SetGroup(
-                                  isRunning: isRunning,
-                                  onToggle: () {
-                                    if (seconds <= 0) {
-                                      _currentSecondsNotifier.value =
-                                          _maxSeconds;
-                                      setState(() => _clickMarkers = []);
-                                    }
-                                    _isRunningNotifier.value =
-                                        !_isRunningNotifier.value;
-                                    if (!_isRunningNotifier.value)
-                                      _finalizeAndSync();
-                                  },
-                                  onReset: _resetTimer,
-                                  isAlarmOn: _isAlarmOn,
-                                  onToggleSound: _toggleVideoSound,
-                                  theme: _currentTheme,
-                                  screenMaxHeight: constraints.maxHeight,
-                                  screenMaxWidth: constraints.maxWidth,
-                                  progress: _maxSeconds > 0
-                                      ? ((_maxSeconds - seconds) / _maxSeconds)
-                                          .clamp(0.0, 1.0)
-                                      : 0.0,
-                                  playScale: _currentMode == DisplayMode.trip
-                                      ? SetGroup.tripPlayScale
-                                      : 1.0,
-                                );
-                              },
-                            ),
-                      ),
-                      SizedBox(height: constraints.maxHeight * 0.02),
                     ],
-                  ),
-                ),
-                Positioned(
-                  top: 0,
-                  left: 0,
-                  right: 0,
-                  child: SafeArea(
-                    bottom: false,
-                    // 2026-12-07 사용자 지시: 상부 표시부(아이콘 줄·목표·FINISH·Daily)를 2/3로 축소
-                    child: ScaledArea(
-                    scale: TopBar.displayScale,
-                    unscaledHeight: TopBar.heightFor(
-                      screenSize.height,
-                      _showDailyScheduleBox,
-                    ),
-                    child: TopBar(
-                      onDailyPressed: _openDailyScheduleDialog,
-                      onMemoPressed: _openVirtualNotepad,
-                      onToggleSiderbar: () => setState(() {
-                        _showSidebar = !_showSidebar;
-                        if (_showSidebar) {
-                          _awarenessSidebarOnTop = false;
-                        }
-                      }),
-                      onToggleAwarenessSidebar: () => setState(() {
-                        _showAwarenessSidebar = !_showAwarenessSidebar;
-                        if (_showAwarenessSidebar) {
-                          _awarenessSidebarOnTop = true;
-                        }
-                      }),
-                      onSettingsPressed: _showTimeEditDialog,
-                      onToggleTheme: _toggleTheme,
-                      selectedSubGoal: _selectedSubGoal,
-                      sidebarGoals: _mainFromAwareness ? _awarenessItems : _sidebarGoals,
-                      scrollController: _subGoalScrollController,
-                      maxWidth: screenSize.width / TopBar.displayScale,
-                      maxHeight: screenSize.height,
-                      onClose: () => setState(() => _selectedSubGoal = ""),
-                      onToggleDisplayMode: _toggleDisplayMode,
-                      currentModeName: _currentMode.name,
-                      theme: _currentTheme,
-                      sidebarTitle: _sidebarTitle,
-                      showDailyScheduleBox: _showDailyScheduleBox,
-                      dailySchedule: _dailySchedule,
-                      currentTime: _currentTime,
-                      onCloseDailyScheduleBox: () =>
-                          setState(() => _showDailyScheduleBox = false),
-                      onOpenDailyScheduleEditor: _openDailyScheduleDialog,
-                    ),
-                    ),
                   ),
                 ),
                 // 겹칠 때 마지막으로 조작한 패널이 위에 보이도록 나중에 그린다.
@@ -779,7 +810,10 @@ class _MainAreaState extends State<MainArea> with WindowListener {
                 ),
                 if (_focusModeActive)
                   Positioned.fill(
-                    child: FocusModeScreen(onFinish: _endFocusMode, steps: _focusSteps),
+                    child: FocusModeScreen(
+                      onFinish: _endFocusMode,
+                      steps: _focusSteps,
+                    ),
                   ),
               ],
             );

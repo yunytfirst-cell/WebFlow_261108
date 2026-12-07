@@ -1,6 +1,6 @@
 ---
 name: flow-top-bar
-description: Flow 메인 화면 상단바(TopBar, lib/widgets/top_bar.dart)의 컨트롤 아이콘 행(+ 접기/펼치기, Daily, 알아차림, 모드, 테마, 메모, 끝장 리스트, 설정), 아이콘 크기·간격, Daily 스케줄 박스 폭, 목표 제목·티커 배치를 만들거나 고칠 때 먼저 불러온다. "상단바", "상단 아이콘", "컨트롤 아이콘", "Daily 아이콘", "모드/테마 버튼" 요청에 사용한다.
+description: Flow 메인 화면 왼쪽 세로 컨트롤 아이콘(ControlColumn, lib/widgets/control_column.dart)과 상단 표시부(TopBar, lib/widgets/top_bar.dart)의 컨트롤 아이콘(+ 접기/펼치기, Daily, 알아차림, 모드, 테마, 메모, 끝장 리스트, 설정), 아이콘 크기·간격, Daily 스케줄 박스 폭, 목표 제목·티커 배치를 만들거나 고칠 때 먼저 불러온다. "상단바", "상단 아이콘", "컨트롤 아이콘", "Daily 아이콘", "모드/테마 버튼" 요청에 사용한다.
 ---
 
 # 메인 화면 상단바 (TopBar) 규격
@@ -11,37 +11,23 @@ description: Flow 메인 화면 상단바(TopBar, lib/widgets/top_bar.dart)의 �
 ## 화면 전체 2/3 축소 (2026-12-07, v1.14.1)
 - main.dart가 TopBar 전체를 `ScaledArea(scale: TopBar.displayScale = 2/3)`로 감싸 줄여 그린다(모든 모드). 이 skill의 크기·간격 수치는 **줄이기 전** 값이며 그대로 유지한다. 자세한 내용: `flow-display-modes`.
 - 버튼(ClayButton)은 반투명 유리 효과다(v1.14.2, 규격은 `flow-display-modes`).
-## 구조 (`_TopBarState.build`, `Stack`)
-
-- **위쪽 여백** `TopBar.topGap = 24` (2026-11-24 사용자 지적 "컨트롤 바 위쪽 높이 간격 20~30 줄 것, 시각적으로 불편"; 원인: 아이콘 행이 top 2로 창 위 끝에 붙어 있었음). `preferredSize`에 더하고, 아이콘 행 top·Daily 스케줄 박스 top(24 → topGap+24)에도 더한다. **main.dart 본문 시작 SizedBox 높이에도 `TopBar.topGap`을 더한다**(안 그러면 본문과 겹침).
-
-0. (`showDailyScheduleBox`일 때) Daily 스케줄 박스: top `topGap + 24`, **`left: _barLeft`, `width: _barWidth`** (2026-11-24 사용자 지시: −/+ 버튼 왼쪽 끝 ~ 설정 아이콘 오른쪽 끝, 목표바와 같은 잰 값). 재기 전 첫 프레임만 예전처럼 `targetWidth` 가운데.
-   - `DailyScheduleBox`(`lib/widgets/daily_schedule_box.dart`) 구조 (2026-11-24 사용자 지시 "현재시간을 왼쪽 끝으로" → "시간 앞 아이콘·감싸는 박스 제거, 박스 왼쪽 끝~시간 끝까지 컬러로 표시"): 바깥 Container(높이 76, 패딩 없음, `clipBehavior: antiAlias`, 배경 primary 0.35·모서리 14·그림자는 decoration, **테두리는 `foregroundDecoration`** — 색 칸이 테두리를 덮지 않게) → `Row(stretch)[ 시간 색 칸, Expanded(Padding(10/6, 예전 FittedBox 내용)) ]`.
-     - 시간 색 칸: `Container(color: accentColor 0.6, 가로 패딩 12, 가운데)` 안에 `FittedBox(Text HH:mm, 20, w900, tabularFigures)`. 시계 아이콘·검은 둥근 박스는 **없다**.
-     - 오른쪽 내용: 시간대 라벨·스케줄 글(누르면 편집)
-     - **시간대 라벨 = 2줄** (2026-11-26 사용자 지시 "기입된 글자의 시작시간 위쪽, 같은 글자가 끝나는 다음 시간 아래쪽, 2열로"): `DailyScheduleService.getTimeRangeLabels(schedule, hour)`가 지금 시간과 같은 글(trim 비교, 빈 칸도 한 구간)이 이어지는 구간의 (시작, 끝=구간 다음 시간)을 `HH:00`으로 준다(예: 9·10·11시 "공부" → 09:00/12:00, 끝은 최대 27:00). 라벨 칸(accent 0.35, 패딩 8/4, 모서리 6) 안 `Column[시작, 끝]`, 글자 `DailyScheduleBox.timeRangeFontSize`(14) 굵게·줄 높이 1.15·고정폭 숫자, 라벨 칸과 스케줄 글 사이 8. 테스트: `top_bar_test` Daily 테스트(끝 글자가 시작 아래, 왼쪽 정렬, 현재 시간 오른쪽), `run_counter_service_test`의 구간 계산.
- → 6 → 닫기(X). 스케줄 아이콘(`schedule_rounded`)은 **없다**(2026-11-24 사용자 지시 "현재시간 우측 아이콘 제거"). 기준 폭 최소 220(`referenceWidth`).
-1. 컨트롤 아이콘 행: top `buttonRowTop = topGap + (박스 있으면 112, 없으면 2)`.
-2. 목표 제목 `GoalTitleDisplay`: bottom `_goalTitleBottom(containerHeight)` (2026-11-25 사용자 지시 "상단바와 목표 박스 간격을 지금의 1/2로, STEP 박스 위치는 바꾸지 말 것"). 예전 자리(bottom `티커 높이 + 10`)에서 아이콘 행 **실제 아래 끝**(`_measureIconsRow`가 재는 `_rowBottom`, FittedBox 축소 반영)까지의 간격 × `goalGapRatio`(0.5)만큼 위로 올린다. 재기 전 첫 프레임·간격이 0 이하면 예전 자리.
-3. 티커 `TopBarTicker`: bottom 2.
-
-## 컨트롤 아이콘 행 (2026-11-24 사용자 지시)
-
-- 순서: **+ 접기/펼치기** · Daily(`calendar_today_rounded`) · 알아차림(`psychology_outlined`) · 모드(`dashboard_customize` + 모드 이름) ‖ 간격 ‖ 테마(`palette_outlined`) · 메모(원) · 끝장 리스트(원) · 설정(원). 버튼끼리 간격 12.
-- **크기는 예전의 2/3**: `_iconScale = 2/3`, `iconSize = unifiedFontSize * _iconScale`를 행의 모든 `ClayButton.size`에 쓴다. 행 높이도 `(maxHeight*0.25).clamp(90,165) * 0.35 * _iconScale`. 행 폭은 `_calculateUnscaledIconsRowWidth(iconSize, …)`와 `containerWidth` 중 작은 값(`iconsTargetWidth`), `FittedBox(scaleDown)`.
-  - 폭 계산식 간격 = `12*6 + _modeThemeGap`, + 버튼 몫 `buttonSize*0.45 + 44`.
-  - `targetWidth`(예전 크기 기준 폭)는 이제 Daily 박스·목표바의 첫 프레임 대체값으로만 쓴다.
-- **모드·테마 사이 간격** `_modeThemeGap = 70` (예전 30의 2배 이상). 사용자 지시라 줄이지 않는다.
-- **+ 버튼**: Daily 앞. `_controlsExpanded`(기본 true, 앱 실행 중에만 기억). 펼침 상태 아이콘 `Icons.remove`·툴팁 `컨트롤 접기`, 접힘 상태 `Icons.add`·`컨트롤 펼치기`. 색 `theme.primaryColor`. 접으면 나머지 버튼을 `_keepPlaceWhenCollapsed([...])`(`Visibility(visible: _controlsExpanded, maintainSize/Animation/State: true)`)로 **자리는 그대로 두고 보이지 않고 눌리지 않게** 한다. `FittedBox.alignment`는 항상 center.
-  - 사용자 지적(2026-11-24 "− 누르면 + 버튼 위치가 다른 곳으로 바뀐다"): 원인은 예전에 `if (_controlsExpanded) ...[ ]`로 버튼을 트리에서 빼서 행 폭과 FittedBox 축소 비율이 바뀌고 정렬도 centerLeft로 바뀐 것. **버튼을 트리에서 빼지 않는다.** 아이콘 행 측정도 접힌 상태에서 계속 같은 값이 나온다.
-  - 테스트: 접기 전후·다시 펼친 뒤 + 버튼 `getRect`가 같고, 숨긴 버튼은 `hitTestable()`로 찾히지 않는다.
-
-## 목표바(목표 제목 + 티커) 정렬·글자 (2026-11-24 사용자 지시)
-
-- "−/+ 버튼 앞쪽과 목표바 시작 위치를 정렬, 끝은 설정 아이콘 끝에 맞춤": 아이콘 행 바깥 Row에 `_iconsRowKey`, Stack에 `_stackKey`. build마다 `addPostFrameCallback(_measureIconsRow)`로 Row의 왼쪽·오른쪽 끝을 `localToGlobal(…, ancestor: stackBox)`로 잰다(FittedBox 축소가 반영됨). 0.5 넘게 바뀌었을 때만 setState(무한 루프 방지). 접힌 상태에서도 숨긴 버튼이 자리를 차지하므로 값이 같다.
-- `GoalTitleDisplay`와 `TopBarTicker`의 `Positioned`는 `left: _barLeft, width: _barWidth`(잰 값이 없을 때 첫 프레임은 예전처럼 `(maxWidth-120).clamp(180,700)` 가운데). 티커에는 `columnWidth: tickerWidth`, `maxWidth: null`을 넘긴다(maxWidth를 넘기면 티커가 자기 폭을 따로 계산해 어긋남).
-- "목표바 안의 글자도 오토레이아웃": `_getTickerFontSize()` = 예전 값(base)과 `_barWidth * 0.045` 중 작은 값(최소 11). 티커 줄 높이(`_getTickerBarHeight`)도 같은 함수를 쓰므로 함께 줄어든다.
-- 테스트: `test/top_bar_test.dart`가 티커·목표 제목·Daily 박스의 좌우 끝이 −버튼 왼쪽·설정 오른쪽과 1 이내로 같은지 검사한다. Daily 박스는 현재 시간이 스케줄 아이콘보다 왼쪽, 시계·스케줄 아이콘 없음, 색 칸이 박스 왼쪽 끝에서 시작해 시간 글자 끝을 지나는지도 본다.
+## 화면 배치 (2026-12-07 사용자 지시, v1.16.0, 모든 모드)
+- 사용자 지시: "상단 아이콘 수평열을 수직으로 배치, 컨트롤 라인 아이콘은 항상 위에(= 메인화면 위쪽 1번째, 겹쳐 보이면 안 됨), Daily 박스가 있을 때·없을 때 오토레이아웃". 질문 답: "아이콘을 왼쪽 세로 줄로, 모든 모드".
+  - "항상 위에"를 처음엔 '창문 앞에 겹쳐 그리기'로 물었는데 아니었다. **사용자의 '위'는 화면 배치 순서(맨 위 첫 자리)일 수 있다 → 겹침(z순서)으로 짐작하지 말고 선택지에 둘 다 넣는다.**
+- main.dart: `SafeArea > Row(start)[ ControlColumn, Expanded(LayoutBuilder > Column[ ScaledArea(TopBar), Expanded(모드 화면), SetGroup, 아래 여백 ]) ]`. 예전처럼 TopBar를 Positioned로 겹쳐 그리고 본문을 SizedBox로 내리지 않는다 → 높이가 바뀌면 본문이 저절로 따라간다.
+- **ControlColumn** (`lib/widgets/control_column.dart`): 순서 − 접기 · Daily(`calendar_today_rounded`) · 알아차림(`psychology_outlined`) · 모드(`dashboard_customize`+이름) ‖ 큰 간격 ‖ 테마(`palette_outlined`) · 메모(원) · 끝장 리스트(원) · 설정(원).
+  - 크기 `iconSizeFor(screen)` = 예전 가로 줄 규칙 그대로: min((폭/(2/3)−40).clamp(200,800), 24+(높이×0.25).clamp(90,165)) × 0.28 × 2/3 × 2/3.
+  - 간격 = 지름 × `gapRatio` 0.34(예전 12/35), 모드·테마 사이 = 지름 × `modeThemeGapRatio` 2(예전 70/35, 줄이지 않는다). 바깥 여백 지름 × `edgeGapRatio` 0.3.
+  - 열 폭 = 지름 × `widthRatio` 2.6 고정. 모드 버튼은 `SizedBox(열 폭) > FittedBox(scaleDown)`라 TRIP·TIMELINE 등 이름이 바뀌어도 열 폭(=오른쪽 화면 폭)이 그대로다. `outerWidthFor(지름)` = 여백 포함 폭.
+  - 창이 낮으면 `FittedBox(scaleDown, topCenter)`로 열 전체를 줄인다(auto_layout_test가 800×400까지 설정 아이콘이 창 안인지 본다).
+  - − 접기: `Visibility(maintainSize…)`로 자리는 두고 숨긴다(− 위치 그대로, 2026-11-24 규칙 유지).
+- **TopBar** (`lib/widgets/top_bar.dart`)는 아이콘 없이 위에서부터 `Column[ Daily 박스(있을 때) → 12 → 목표 박스 → 10 → STEP 박스 ]`, 위 여백 `topGap 24`, 아래 `bottomGap 8`.
+  - 높이 `TopBar.heightFor(maxWidth, maxHeight, showDailyScheduleBox:, showGoalBars:)` = 보이는 것만 더한다(Daily 76+12, 목표·STEP = 줄높이×2+10). main이 ScaledArea의 unscaledHeight로 쓴다.
+  - 바 폭 `barWidthFor` = (maxWidth − 12×2).clamp(120, 900), 가운데 정렬. Daily·목표·STEP 셋 다 같은 폭(테스트).
+  - 글자 `tickerFontSizeFor` = 예전 규칙(창 기준 base, 바 폭×0.045로 줄임, 최소 11), 줄 높이 = ×1.5. static이라 main도 높이를 미리 안다.
+  - `showGoalBars` false(Trip 모드)면 목표·STEP을 그리지 않고 그 높이도 뺀다.
+- 없앤 것: 아이콘 행을 재서 목표바를 −~설정 끝에 맞추던 `_measureIconsRow`·`_barLeft/_barWidth`·`goalGapRatio`(아이콘 행~목표 간격 1/2), TopBar의 아이콘 콜백 인자(onDailyPressed 등, onToggleDisplayMode, currentModeName). 아래 옛 절의 "−/+ 버튼 왼쪽 끝 ~ 설정 오른쪽 끝" 정렬 규칙은 더 이상 쓰지 않는다.
+- 테스트: `top_bar_test` '컨트롤 아이콘은 왼쪽 세로 줄…'(위→아래 순서, 같은 x, 열 폭 고정, 접기), '목표·STEP 바는 같은 폭…'(Trip이면 없고 높이 감소, Daily 켜면 +88), Daily 박스 = STEP 바 좌우 끝.
 
 ## 목표 표시바 = ITEM FINISH 바 (2026-11-24 사용자 지시 "목표 표시바, item finish 바의 사이즈·위치·글자크기 동일")
 
