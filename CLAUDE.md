@@ -35,6 +35,7 @@
 | 집중모드(설정 스위치, 끝장 🎯 → 전체화면 안내, 네온 배경) | `flow-focus-mode` |
 | 메인 화면 상단바 컨트롤 아이콘(+ 접기, Daily, 모드, 테마 …)·크기·간격 | `flow-top-bar` |
 | 표시 모드(normal·infoBar·timeline·slim·trip), Trip 비행기 창문, 설정 '여행배경' 영상 | `flow-display-modes` |
+| UI·UX 디자인 원칙·체크리스트(심플·명확·직관·3번 규칙, 배치·아이콘·컬러·컨셉), 점검 시안(Figma) — 화면을 바꿀 때마다 먼저 | `flow-design-principles` |
 
 맞는 skill이 없으면 새로 만들고 이 표에 추가한다.
 
