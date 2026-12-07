@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'clay_button.dart';
+import 'dim_when_playing.dart';
 import '../models/design_theme.dart';
 
 /// 메인 화면 컨트롤 아이콘 (2026-12-07 사용자 지시, 모든 모드):
@@ -25,6 +26,10 @@ class ControlColumn extends StatefulWidget {
   /// (v1.16.5 사용자 지시 "접기 버튼을 우측 하단 버튼과 수평 중앙 정렬"). 없으면 아래 여백만큼.
   final double? toggleCenterFromBottom;
 
+  /// 재생 중인지. 재생이 시작되면 펼친 아이콘을 접고, 접기 버튼을 어둡게 한다
+  /// (v1.16.6 사용자 지시 "플레이를 하면 리스트가 펼쳐져 있으면 접어라", 선택 "왼쪽 아이콘 줄").
+  final bool playing;
+
   const ControlColumn({
     super.key,
     this.onDailyPressed,
@@ -38,6 +43,7 @@ class ControlColumn extends StatefulWidget {
     required this.theme,
     required this.iconSize,
     this.toggleCenterFromBottom,
+    this.playing = false,
   });
 
   /// 버튼 사이 간격 (버튼 지름 대비). 예전 가로 줄 12 / 아이콘 35 ≈ 0.34.
@@ -99,6 +105,13 @@ class _ControlColumnState extends State<ControlColumn>
   void dispose() {
     _unfold.dispose();
     super.dispose();
+  }
+
+  @override
+  void didUpdateWidget(ControlColumn oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // 재생이 시작되는 순간에만 접는다(재생 중에 사용자가 다시 펼치는 것은 막지 않음)
+    if (widget.playing && !oldWidget.playing && _expanded) _toggle();
   }
 
   void _toggle() {
@@ -241,7 +254,7 @@ class _ControlColumnState extends State<ControlColumn>
               ),
             ),
             gap,
-            toggle,
+            DimWhenPlaying(dim: widget.playing, child: toggle),
           ],
         ),
       ),

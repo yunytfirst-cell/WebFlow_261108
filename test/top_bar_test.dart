@@ -1,6 +1,8 @@
 import 'package:flow/models/design_theme.dart';
 import 'package:flow/widgets/clay_button.dart';
 import 'package:flow/widgets/control_column.dart';
+import 'package:flow/widgets/dim_when_playing.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flow/widgets/set_group.dart';
 import 'package:flow/widgets/water_fill_button.dart';
 import 'package:flow/widgets/daily_schedule_box.dart';
@@ -201,6 +203,64 @@ void main() {
     expect(toggleY, moreOrLessEquals(playY, epsilon: 1));
     expect(tester.getRect(find.byType(SetGroup)).height, moreOrLessEquals(rowH, epsilon: 0.5));
     expect(tester.takeException(), isNull);
+  });
+
+  // v1.16.6 사용자 지시: 재생하면 펼친 아이콘 줄을 접고, 하단 아이콘(접기 버튼 포함)을 어둡게
+  testWidgets('재생이 시작되면 아이콘 줄이 접히고 접기 버튼이 어두워진다', (tester) async {
+    tester.view.physicalSize = const Size(1280, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    Widget col(bool playing) => MaterialApp(
+          home: Scaffold(
+            body: Align(
+              alignment: Alignment.topLeft,
+              child: ControlColumn(
+                iconSize: ControlColumn.iconSizeFor(const Size(1280, 800)),
+                playing: playing,
+                onToggleDisplayMode: () {},
+                currentModeName: 'trip',
+                theme: AppThemeData.getTheme(AppThemeMode.values.first),
+              ),
+            ),
+          ),
+        );
+    double toggleOpacity() => tester
+        .widget<AnimatedOpacity>(find.descendant(of: find.byType(DimWhenPlaying), matching: find.byType(AnimatedOpacity)))
+        .opacity;
+    await tester.pumpWidget(col(false));
+    expect(find.byTooltip('컨트롤 접기'), findsOneWidget);
+    expect(toggleOpacity(), 1.0);
+    await tester.pumpWidget(col(true));
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('컨트롤 펼치기'), findsOneWidget);
+    expect(find.byTooltip('Daily 스케줄').hitTestable(), findsNothing);
+    expect(toggleOpacity(), DimWhenPlaying.dimOpacity);
+    // 재생 중에 다시 펼칠 수 있고, 다시 접히지 않는다
+    await tester.tap(find.byTooltip('컨트롤 펼치기'));
+    await tester.pumpWidget(col(true));
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('컨트롤 접기'), findsOneWidget);
+    // 일시정지하면 원래 밝기
+    await tester.pumpWidget(col(false));
+    expect(toggleOpacity(), 1.0);
+  });
+
+  testWidgets('DimWhenPlaying: 재생 중 35%, 마우스를 올리면 원래 밝기', (tester) async {
+    await tester.pumpWidget(const MaterialApp(
+      home: Center(child: DimWhenPlaying(dim: true, child: SizedBox(width: 50, height: 50))),
+    ));
+    double op() => tester.widget<AnimatedOpacity>(find.byType(AnimatedOpacity)).opacity;
+    expect(op(), DimWhenPlaying.dimOpacity);
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: Offset.zero);
+    addTearDown(mouse.removePointer);
+    await mouse.moveTo(tester.getCenter(find.byType(SizedBox).last));
+    await tester.pump();
+    expect(op(), 1.0);
+    await mouse.moveTo(Offset.zero);
+    await tester.pump();
+    expect(op(), DimWhenPlaying.dimOpacity);
   });
 
   testWidgets('목표·STEP 바는 같은 폭·크기, Trip(showGoalBars false)이면 없고 높이가 준다', (tester) async {

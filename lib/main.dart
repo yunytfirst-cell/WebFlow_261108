@@ -24,6 +24,7 @@ import 'widgets/modes/timeline_mode_view.dart';
 import 'widgets/modes/slim_mode_view.dart';
 import 'widgets/modes/trip_mode_view.dart';
 import 'widgets/control_column.dart';
+import 'widgets/dim_when_playing.dart';
 import 'widgets/scaled_area.dart';
 import 'services/trip_background_settings.dart';
 import 'services/monitor_tracker.dart';
@@ -740,7 +741,10 @@ class _MainAreaState extends State<MainArea> with WindowListener {
                                                   isRunning) {
                                                 return const SizedBox.shrink();
                                               }
-                                              return SetGroup(
+                                              // v1.16.6: 재생 중엔 하단 버튼을 35% 밝기로 (마우스 올리면 밝게)
+                                              return DimWhenPlaying(
+                                                dim: isRunning,
+                                                child: SetGroup(
                                                 isRunning: isRunning,
                                                 onToggle: () {
                                                   if (seconds <= 0) {
@@ -775,6 +779,7 @@ class _MainAreaState extends State<MainArea> with WindowListener {
                                                         DisplayMode.trip
                                                     ? SetGroup.tripPlayScale
                                                     : 1.0,
+                                              ),
                                               );
                                             },
                                           ),
@@ -791,7 +796,11 @@ class _MainAreaState extends State<MainArea> with WindowListener {
                             top: 0,
                             left: 0,
                             bottom: 0,
-                            child: ControlColumn(
+                            child: ValueListenableBuilder<bool>(
+                              valueListenable: _isRunningNotifier,
+                              builder: (context, isRunning, _) => ControlColumn(
+                              // v1.16.6: 재생이 시작되면 아이콘 줄을 접고 접기 버튼을 어둡게
+                              playing: isRunning,
                               iconSize: ControlColumn.iconSizeFor(screenSize),
                             // v1.16.5: 접기 버튼 가운데 = 하단 버튼 줄(SetGroup) 가운데 높이.
                             // 줄 아래 여백(높이 2%) + 줄 높이의 절반.
@@ -824,6 +833,7 @@ class _MainAreaState extends State<MainArea> with WindowListener {
                               onToggleDisplayMode: _toggleDisplayMode,
                               currentModeName: _currentMode.name,
                               theme: _currentTheme,
+                            ),
                             ),
                           ),
                         ],
