@@ -32,19 +32,6 @@ class TripModeView extends StatelessWidget {
     return byWidth < byHeight ? byWidth : byHeight;
   }
 
-  /// 세로로 더 늘릴 수 있는 최대 배율 (원래 비율 높이 대비). v1.16.1 사용자 지시
-  /// "액자를 위·아래로 더 늘려라" + 선택 "세로로만 늘림": 폭은 그대로, 남는 세로를 채운다.
-  static const double maxStretch = 1.5;
-
-  /// 창문 높이: 남는 세로 × fillRatio, 단 원래 비율 높이의 maxStretch배까지.
-  static double windowHeightFor(Size space) {
-    final natural = windowWidthFor(space) / TripWindow.aspectRatio;
-    final byHeight = space.height * fillRatio;
-    final cap = natural * maxStretch;
-    if (byHeight < natural) return natural;
-    return byHeight < cap ? byHeight : cap;
-  }
-
   @override
   Widget build(BuildContext context) {
     return LayoutBuilder(
@@ -60,7 +47,6 @@ class TripModeView extends StatelessWidget {
                 playing: playing,
                 restartToken: restartToken,
                 width: windowWidthFor(constraints.biggest),
-                height: windowHeightFor(constraints.biggest),
               ),
             ),
           ),

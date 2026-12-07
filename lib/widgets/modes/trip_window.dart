@@ -11,8 +11,6 @@ class TripWindow extends StatefulWidget {
   final String videoPath;
   final double width;
 
-  /// 높이. 없으면 원래 비율. 주면 액자를 세로로 늘려 그린다(v1.16.1 사용자 지시 "액자 위·아래로 더 늘려라").
-  final double? height;
 
   /// 값이 바뀌면 영상 재생기를 새로 만들고 보던 위치부터 잇는다
   /// (다른 모니터로 옮기면 video_player_win 영상이 멈추는 문제, MonitorTracker).
@@ -28,7 +26,6 @@ class TripWindow extends StatefulWidget {
     super.key,
     required this.videoPath,
     required this.width,
-    this.height,
     this.reloadToken = 0,
     this.playing = true,
     this.restartToken = 0,
@@ -70,22 +67,20 @@ class TripWindow extends StatefulWidget {
     return 0;
   }
 
-  /// 창 폭 [w](높이 [h], 없으면 원래 비율)일 때 유리 구멍 경로 (영상을 이 모양으로 자른다).
-  /// v1.16.1부터 액자를 세로로만 늘릴 수 있어 가로·세로 배율을 따로 쓴다.
-  static Path glassPath(double w, [double? h]) {
+  /// 창 폭 [w]일 때 유리 구멍 경로 (영상을 이 모양으로 자른다).
+  static Path glassPath(double w) {
     final s = w / imageWidth;
-    final sy = (h ?? w / aspectRatio) / imageHeight;
     final left = <Offset>[], right = <Offset>[];
     for (double y = glassTop; y <= glassBottom; y += 2) {
       final k = glassInsetAt(y);
       if (glassLeft + k > glassRight - k) break;
-      left.add(Offset((glassLeft + k - glassGrow) * s, y * sy));
-      right.add(Offset((glassRight - k + glassGrow) * s, y * sy));
+      left.add(Offset((glassLeft + k - glassGrow) * s, y * s));
+      right.add(Offset((glassRight - k + glassGrow) * s, y * s));
     }
     return Path()
-      ..moveTo(left.first.dx, (glassTop - glassGrow) * sy)
+      ..moveTo(left.first.dx, (glassTop - glassGrow) * s)
       ..addPolygon([...left, ...right.reversed], false)
-      ..lineTo(right.first.dx, (glassTop - glassGrow) * sy)
+      ..lineTo(right.first.dx, (glassTop - glassGrow) * s)
       ..close();
   }
 
@@ -191,7 +186,7 @@ class _TripWindowState extends State<TripWindow> {
   @override
   Widget build(BuildContext context) {
     final w = widget.width;
-    final h = widget.height ?? w / TripWindow.aspectRatio;
+    final h = w / TripWindow.aspectRatio;
     return SizedBox(
       key: const ValueKey('tripWindow'),
       width: w,
@@ -213,7 +208,7 @@ class _TripWindowState extends State<TripWindow> {
 
 class _GlassClipper extends CustomClipper<Path> {
   @override
-  Path getClip(Size size) => TripWindow.glassPath(size.width, size.height);
+  Path getClip(Size size) => TripWindow.glassPath(size.width);
 
   @override
   bool shouldReclip(_GlassClipper oldClipper) => false;
