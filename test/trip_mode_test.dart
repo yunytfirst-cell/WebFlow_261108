@@ -168,6 +168,31 @@ void main() {
     expect(bad, lessThanOrEqualTo(2));
   });
 
+  // v1.16.14 사용자 지적 "가장자리 얼룩": 그늘은 가장자리에서 안쪽으로 고르게만 옅어진다(구름 무늬 없음)
+  test('유리 안 그늘은 가장자리에서 안쪽으로 고르게 옅어진다(얼룩 없음)', () async {
+    final bytes = File(TripWindow.frameAsset).readAsBytesSync();
+    final image = (await (await ui.instantiateImageCodec(bytes)).getNextFrame()).image;
+    final data = (await image.toByteData(format: ui.ImageByteFormat.rawRgba))!;
+    int alphaAt(int x, int y) => data.getUint8((y * image.width + x) * 4 + 3);
+    final cx = image.width ~/ 2;
+    var bumps = 0;
+    for (var y = 300; y <= 780; y += 8) {
+      var l = cx, r = cx;
+      while (alphaAt(l - 1, y) < 240) {
+        l--;
+      }
+      while (alphaAt(r + 1, y) < 240) {
+        r++;
+      }
+      // 가장자리에서 안쪽으로 60px: 그늘이 다시 진해지면(+4 넘게) 얼룩
+      for (var i = 2; i < 60; i++) {
+        if (alphaAt(l + i, y) > alphaAt(l + i - 1, y) + 4) bumps++;
+        if (alphaAt(r - i, y) > alphaAt(r - i + 1, y) + 4) bumps++;
+      }
+    }
+    expect(bumps, 0);
+  });
+
   test('여행배경 경로는 저장되고 다시 불러온다, 없으면 빈 값', () async {
     final dir = await Directory.systemTemp.createTemp('trip_bg');
     TripBackgroundSettings.overrideDirectory = dir;

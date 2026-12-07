@@ -25,9 +25,13 @@ L0, R0, BOT0 = 107, 578, 766
 TOP0 = 110                    # 곧은 윗선: 사진 블라인드 아래 끝(103~110) 중 가장 아래
 TOP_R0, TOP_CY0 = 320, 290
 BOT_R0, BOT_CY0 = 215, 551
-SHADE_BAND0 = 50              # 그늘을 가져올 가장자리 띠 폭
-SHADE_GAIN, SHADE_MAX = 1.3, 0.85
-SKY_MARGIN0, SKY_PCT = 60, 80
+# 안쪽 그늘(입체감). v1.16.14 사용자 지적 "가장자리 얼룩": 예전엔 사진 밝기에서 그늘을 가져와(그 줄 하늘보다
+# 어두운 만큼) 아래쪽 구름 무늬까지 검은 얼룩으로 찍혔다 → 사진과 무관하게 가장자리에서 고르게 옅어지는 그늘만 쓴다.
+SHADE_BAND0 = 40              # 가장자리 그늘 폭 (reference 픽셀)
+SHADE_MAX = 0.45              # 가장자리 바로 안쪽 그늘 진하기
+SHADE_POW = 2.0               # 안쪽으로 옅어지는 곡선 (클수록 가장자리에만)
+TOP_SHADE_H0 = 28             # 블라인드 바로 아래 그늘 높이
+TOP_SHADE_MAX = 0.5
 # v1.16.13 사용자 지적(위 모서리 뾰족한 선) → 원인: 위쪽 원(TOP_R0 320)이 실제 유리(하늘 둥근 모양)보다 훨씬 넓어
 # 창문 회색 안쪽 벽까지 뚫리고, 원과 곧은 윗선이 각지게 만났다. 그래서 위쪽은 사진의 하늘 경계를 줄마다 잰다:
 # 가운데 하늘 색에서 바깥으로 걸어가며 색 차이가 SKY_TOL을 넘는 곳 = 유리 끝. 수식 원보다 안쪽일 때만 쓴다.
@@ -44,7 +48,6 @@ BOT_R, BOT_CY = BOT_R0 * S, BOT_CY0 * S + SHIFT_Y
 
 a = np.asarray(im).astype(float)
 H, W = a.shape[:2]
-lum = a[..., :3].mean(2)
 
 
 def inset(y):
@@ -96,16 +99,10 @@ if len(sys.argv) > 3:  # 점검용: 구멍 모양만 따로 저장 (python make_
     Image.fromarray((mask * 255).astype('uint8')).save(sys.argv[3])
 
 
-def sky(y):
-    k = inset(y)
-    lo, hi = int(L + k + SKY_MARGIN0 * S), int(R - k - SKY_MARGIN0 * S)
-    return np.percentile(lum[y, lo:hi] if hi - lo > 20 else lum[y, int(L):int(R)], SKY_PCT)
-
-
-ref = np.array([sky(y) for y in range(H)])
-shade = np.clip(1 - lum / np.maximum(ref[:, None], 1), 0, 1)
 band = np.clip(1 - ndimage.distance_transform_edt(mask) / (SHADE_BAND0 * S), 0, 1)
-shade_alpha = np.clip(shade * SHADE_GAIN, 0, SHADE_MAX) * band * mask
+yy = np.arange(H)[:, None]
+top_band = np.clip(1 - (yy - TOP) / (TOP_SHADE_H0 * S), 0, 1)
+shade_alpha = np.maximum(SHADE_MAX * band ** SHADE_POW, TOP_SHADE_MAX * top_band ** SHADE_POW) * mask
 
 src_alpha = a[..., 3] / 255.0
 alpha = src_alpha * ((1 - hole) + hole * shade_alpha)
