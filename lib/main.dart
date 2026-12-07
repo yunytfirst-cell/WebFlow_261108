@@ -172,7 +172,7 @@ class _MainAreaState extends State<MainArea> with WindowListener {
   final FocusNode _focusNode = FocusNode();
   final ScrollController _subGoalScrollController = ScrollController();
   Timer? _messageTimer;
-  DisplayMode _currentMode = DisplayMode.normal;
+  DisplayMode _currentMode = DisplayMode.values.first; // 앱 시작 = 1번 모드(trip)
   List<ClockMarker> _clickMarkers = [];
   int _sessionStartTimeInSeconds = 0;
   AppThemeMode _currentThemeMode = AppThemeMode.dark;

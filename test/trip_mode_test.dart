@@ -15,8 +15,14 @@ import 'package:flutter_test/flutter_test.dart';
 /// Trip 모드 (2026-12-07 사용자 지시): Slim 배치에서 카운터 숫자·원 자리에 비행기 창문,
 /// 설정 '여행배경'으로 고른 영상이 창문 안에서 재생된다.
 void main() {
-  test('모드 순환 마지막에 Trip이 있다', () {
-    expect(DisplayMode.values.last, DisplayMode.trip);
+  test('Trip이 1번 모드다 (앱 시작 모드, 순서 trip → normal → infoBar → timeline → slim)', () {
+    expect(DisplayMode.values, [
+      DisplayMode.trip,
+      DisplayMode.normal,
+      DisplayMode.infoBar,
+      DisplayMode.timeline,
+      DisplayMode.slim,
+    ]);
   });
 
   testWidgets('창문만 보이고(문구·사운드·리셋 없음) 누르면 카운트, 공간을 비율대로 채운다', (tester) async {
