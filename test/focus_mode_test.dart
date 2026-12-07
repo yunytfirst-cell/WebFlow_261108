@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flow/services/focus_mode_settings.dart';
+import 'package:flow/services/focus_text_settings.dart';
 import 'package:flow/widgets/focus_mode/focus_mode_screen.dart';
 import 'package:flow/widgets/focus_mode/focus_mode_steps.dart';
 import 'package:flow/widgets/focus_mode/focus_sea_theme.dart';
@@ -165,5 +166,25 @@ void main() {
     await tester.tap(sw);
     await tester.pump();
     expect(applied, isTrue);
+  });
+
+  test('초집중문장: 빈 줄로 장을 나누고 줄바꿈은 한 장 안에 남는다', () {
+    const text = '첫 장\n둘째 줄\n\n둘째 장\r\n  \r\n셋째 장\n\n\n';
+    expect(FocusTextSettings.parse(text), ['첫 장\n둘째 줄', '둘째 장', '셋째 장']);
+    expect(FocusTextSettings.parse(FocusTextSettings.format(focusModeSteps)),
+        focusModeSteps);
+  });
+
+  test('초집중문장 파일: 없으면 기본 글로 만들고, 저장한 글을 읽는다', () async {
+    final dir = await Directory.systemTemp.createTemp('flow_focus_text_');
+    addTearDown(() => dir.delete(recursive: true));
+    FocusTextSettings.overrideDirectory = dir;
+    addTearDown(() => FocusTextSettings.overrideDirectory = null);
+    expect(await FocusTextSettings.loadSteps(), focusModeSteps);
+    expect(await (await FocusTextSettings.file()).exists(), isTrue);
+    await FocusTextSettings.saveText('하나\n\n둘');
+    expect(await FocusTextSettings.loadSteps(), ['하나', '둘']);
+    await FocusTextSettings.saveText('  \n');
+    expect(await FocusTextSettings.loadSteps(), focusModeSteps);
   });
 }

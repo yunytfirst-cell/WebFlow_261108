@@ -1,6 +1,6 @@
 ---
 name: flow-focus-mode
-description: Flow 앱의 집중모드(설정 스위치, 끝장 리스트 🎯 → 전체화면 안내 13장, 네온 물결 배경)를 만들거나 고칠 때 먼저 불러온다. lib/widgets/focus_mode/, lib/services/focus_mode_settings.dart, "집중모드", "초집중 몰입", "전체화면 안내" 요청에 사용한다.
+description: Flow 앱의 집중모드(설정 스위치, 끝장 리스트 🎯 → 전체화면 안내 13장, 네온 물결 배경)를 만들거나 고칠 때 먼저 불러온다. lib/widgets/focus_mode/, lib/services/focus_mode_settings.dart, focus_text_settings.dart, "집중모드", "초집중문장", "초집중 몰입", "전체화면 안내" 요청에 사용한다.
 ---
 
 # Flow 집중모드
@@ -29,9 +29,19 @@ description: Flow 앱의 집중모드(설정 스위치, 끝장 리스트 🎯 �
 
 `test/focus_mode_test.dart`: 13장·번호 없음, 클릭·엔터 넘김·마지막에 끝, Esc, 글마다 색 다름, 창 크기 3개 × 글자 크기 1.0/1.6 넘침 없음, 설정 파일 저장·읽기, 설정 스위치 → onApply. 반복 애니메이션이 있어 `pumpAndSettle` 대신 `pump(Duration)`을 쓴다(무한 대기 방지).
 
+## 초집중문장 (v1.15.0, 2026-12-07 사용자 지시 "몰입 화면 글을 설정에서 고치고, 개별 저장 폴더의 텍스트를 읽어 보여 줘라")
+
+- 파일: `문서/FlowSettings/초집중문장.txt` (다른 개별 설정 json과 같은 폴더). 형식: **빈 줄(공백만 있는 줄 포함) = 다음 장**, 한 장 안 줄바꿈은 화면에서도 줄바꿈. CRLF도 읽는다.
+- 서비스 `lib/services/focus_text_settings.dart` `FocusTextSettings`: `parse`/`format`, `loadText`(없으면 기본 13장으로 파일 생성), `loadSteps`(비었으면 `focusModeSteps`), `saveText`, `folder`/`file`, 테스트용 `overrideDirectory`.
+- main `_startFocusMode`가 **시작할 때마다** `loadSteps()`로 새로 읽어 `_focusSteps` → `FocusModeScreen(steps:)`. 그래서 메모장으로 고친 내용도 다음 시작에 바로 반영된다.
+- 설정창 섹션 "초집중문장 (집중모드 화면 글)" = `lib/widgets/settings/focus_text_dialog.dart`의 `FocusTextRow`: [문장 편집](key `focusTextEditButton`) → `FocusTextDialog`(여러 줄 입력, 장 수 표시, [기본 문장으로]/[취소]/[저장] key `focusTextSave`, 폭 = 화면 0.8 최대 560, 높이 0.55) / [폴더 열기] = `explorer`로 FlowSettings 폴더(없으면 파일 먼저 생성). 편집 방식은 사용자 선택('앱 편집창 + 폴더 열기').
+- 테스트: `focus_mode_test.dart`의 '초집중문장' 2개(나누기·형식 왕복, 파일 생성·저장·빈 파일 → 기본).
+- 빠른 방법·주의: 테스트에 `
+`이 든 Dart 문자열을 bash heredoc + python으로 넣으면 실제 줄바꿈으로 바뀌어 깨진다 → Dart 테스트 문자열은 Edit 도구로 넣는다.
+
 ## 고칠 때
 
-- 글을 바꾸려면 `focus_mode_steps.dart`만 고친다(13장 수가 바뀌면 테스트 숫자도).
+- 기본 글을 바꾸려면 `focus_mode_steps.dart`만 고친다(13장 수가 바뀌면 테스트 숫자도). 사용자가 쓰는 글은 txt 파일이 우선이다.
 - 속도·크기는 `FocusModeScreen`, 물결·빛 모양은 `_DeepSeaPainter`의 이름 붙은 상수만, 색은 `focus_sea_theme.dart`의 `seaThemes`만 바꾼다(테마를 더해도 gradient 3·blobs 3개를 지킨다).
 
 ## 배경 후보 3안 (2026-12-06 — A안 적용됨 v1.12.0, v1.13.0에서 물결·테마 색 추가. B·C는 후보로 남김)

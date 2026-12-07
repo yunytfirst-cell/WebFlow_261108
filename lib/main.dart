@@ -14,6 +14,7 @@ import 'widgets/settings_dialog.dart';
 import 'widgets/background_engine.dart';
 import 'widgets/daily_schedule_dialog.dart';
 import 'widgets/focus_mode/focus_mode_screen.dart';
+import 'widgets/focus_mode/focus_mode_steps.dart';
 
 import 'models/display_mode.dart';
 import 'models/clock_marker.dart';
@@ -30,6 +31,7 @@ import 'services/meta_service.dart';
 import 'services/audio_manager.dart';
 import 'services/daily_schedule_service.dart';
 import 'services/focus_mode_settings.dart';
+import 'services/focus_text_settings.dart';
 import 'package:video_player/video_player.dart';
 import 'models/design_theme.dart';
 import 'app_version.dart';
@@ -168,6 +170,8 @@ class _MainAreaState extends State<MainArea> with WindowListener {
   // 2026-12-06 집중모드: 설정 켜짐 여부 / 지금 전체화면 안내 중인지 / 시작 전 전체화면이었는지
   bool _focusModeOn = false;
   bool _focusModeActive = false;
+  // 2026-12-07: 시작할 때마다 문서/FlowSettings/초집중문장.txt에서 새로 읽는다
+  List<String> _focusSteps = focusModeSteps;
   bool _wasFullScreenBeforeFocus = false;
 
   LogicalKeyboardKey? _targetKey;
@@ -214,7 +218,12 @@ class _MainAreaState extends State<MainArea> with WindowListener {
   /// 끝장 리스트 🎯로 보내면 창을 전체화면으로 하고 집중모드 안내를 띄운다.
   Future<void> _startFocusMode() async {
     if (_focusModeActive) return;
-    setState(() => _focusModeActive = true);
+    final steps = await FocusTextSettings.loadSteps();
+    if (!mounted || _focusModeActive) return;
+    setState(() {
+      _focusSteps = steps;
+      _focusModeActive = true;
+    });
     if (_isDesktop) {
       _wasFullScreenBeforeFocus = await windowManager.isFullScreen();
       if (!_wasFullScreenBeforeFocus) await windowManager.setFullScreen(true);
@@ -770,7 +779,7 @@ class _MainAreaState extends State<MainArea> with WindowListener {
                 ),
                 if (_focusModeActive)
                   Positioned.fill(
-                    child: FocusModeScreen(onFinish: _endFocusMode),
+                    child: FocusModeScreen(onFinish: _endFocusMode, steps: _focusSteps),
                   ),
               ],
             );

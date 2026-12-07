@@ -5,6 +5,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:path/path.dart' as p; 
 import 'package:flutter/services.dart';
 import 'settings/transparency_slider.dart';
+import 'settings/focus_text_dialog.dart';
 import '../app_version.dart';
 
 class SettingsDialog extends StatefulWidget {
@@ -195,6 +196,9 @@ class _SettingsDialogState extends State<SettingsDialog> {
               const SizedBox(height: 10),
               // 2026-12-06: 켜 두면 끝장 리스트 🎯로 보낼 때 전체화면 집중모드 안내가 시작된다
               _switchRow("집중모드 (끝장 리스트 🎯 → 전체화면 안내)", _focusModeOn, (val) { setState(() => _focusModeOn = val); widget.onApply(newFocusMode: val); }, key: const ValueKey('focusModeSwitch')),
+              const SizedBox(height: 10),
+              // 2026-12-07: 몰입 화면 글 = 문서/FlowSettings/초집중문장.txt (빈 줄 = 다음 장)
+              _buildSection("초집중문장 (집중모드 화면 글)", [const Expanded(child: FocusTextRow())]),
             ],
           ),
         ),
