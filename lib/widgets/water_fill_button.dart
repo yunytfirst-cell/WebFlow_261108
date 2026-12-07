@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'clay_button.dart';
+import 'dim_when_playing.dart';
 
 /// 재생 버튼 — 물 차오르기 (2026-12-07 사용자 지시, v1.14.7 → v1.14.8).
 /// 예전 재생 버튼(유리 ClayButton, play_circle/pause_circle) 모양 그대로 두고,
@@ -17,6 +18,9 @@ class WaterFillButton extends StatelessWidget {
   final Color iconColor;
   final String? tooltip;
 
+  /// 버튼 테두리·아이콘 밝기(재생 중 어둡게). 물은 늘 원래 밝기(v1.16.8).
+  final double controlOpacity;
+
   const WaterFillButton({
     super.key,
     required this.progress,
@@ -26,6 +30,7 @@ class WaterFillButton extends StatelessWidget {
     required this.baseColor,
     required this.iconColor,
     this.tooltip,
+    this.controlOpacity = 1,
   });
 
   /// 물 색 (시작 → 중간 → 끝).
@@ -59,14 +64,14 @@ class WaterFillButton extends StatelessWidget {
         alignment: Alignment.center,
         children: [
           // 1. 예전 재생 버튼 (아이콘은 물 위에 따로 그린다)
-          ClayButton(
+          DimWhenPlaying.fade(controlOpacity, ClayButton(
             baseColor: baseColor,
             size: size,
             isCircle: true,
             onPressed: onPressed,
             tooltip: tooltip,
-          ),
-          // 2. 아래부터 차오르는 물
+          )),
+          // 2. 아래부터 차오르는 물 — 재생 중에도 어둡게 하지 않는다(v1.16.8)
           if (p > 0)
             IgnorePointer(
               child: Padding(
@@ -95,11 +100,11 @@ class WaterFillButton extends StatelessWidget {
             ),
           // 3. 예전 아이콘
           IgnorePointer(
-            child: Icon(
+            child: DimWhenPlaying.fade(controlOpacity, Icon(
               isRunning ? Icons.pause_circle : Icons.play_circle,
               size: size * iconRatio,
               color: iconColor,
-            ),
+            )),
           ),
         ],
       ),

@@ -246,6 +246,36 @@ void main() {
     expect(toggleOpacity(), 1.0);
   });
 
+  // v1.16.8 사용자 지시 "플레이 버튼 안쪽에 채워지는 표시는 밝게": 물은 어둡게 하지 않는다
+  testWidgets('재생 중 하단 버튼은 어둡고 재생 버튼 안 물은 원래 밝기', (tester) async {
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: SetGroup(
+          isRunning: true,
+          onToggle: () {},
+          onReset: () {},
+          isAlarmOn: true,
+          onToggleSound: () {},
+          theme: AppThemeData.getTheme(AppThemeMode.values.first),
+          screenMaxHeight: 800,
+          screenMaxWidth: 450,
+          progress: 0.5,
+          controlOpacity: DimWhenPlaying.dimOpacity,
+        ),
+      ),
+    ));
+    double opacityAbove(Finder f) => tester
+        .widget<AnimatedOpacity>(find.ancestor(of: f, matching: find.byType(AnimatedOpacity)).first)
+        .opacity;
+    expect(opacityAbove(find.byTooltip('초기화')), DimWhenPlaying.dimOpacity);
+    expect(opacityAbove(find.byTooltip('사운드 토글')), DimWhenPlaying.dimOpacity);
+    expect(opacityAbove(find.byIcon(Icons.pause_circle)), DimWhenPlaying.dimOpacity);
+    final water = find.descendant(of: find.byType(WaterFillButton), matching: find.byType(FractionallySizedBox));
+    expect(water, findsOneWidget);
+    expect(find.ancestor(of: water, matching: find.byType(AnimatedOpacity)), findsNothing);
+    expect(find.ancestor(of: water, matching: find.byType(Opacity)), findsNothing);
+  });
+
   testWidgets('DimWhenPlaying: 재생 중 21%, 마우스를 올리면 원래 밝기', (tester) async {
     await tester.pumpWidget(const MaterialApp(
       home: Center(child: DimWhenPlaying(dim: true, child: SizedBox(width: 50, height: 50))),

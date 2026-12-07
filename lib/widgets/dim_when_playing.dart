@@ -7,9 +7,27 @@ import 'package:flutter/material.dart';
 /// 버튼은 어두울 때도 그대로 눌린다.
 class DimWhenPlaying extends StatefulWidget {
   final bool dim;
-  final Widget child;
+  final Widget? child;
 
-  const DimWhenPlaying({super.key, required this.dim, required this.child});
+  /// 밝기를 자식에게 넘겨 일부만 어둡게 할 때 (v1.16.8: 재생 버튼 안 물은 밝게 둔다).
+  final Widget Function(BuildContext context, double opacity)? builder;
+
+  const DimWhenPlaying({super.key, required this.dim, required Widget this.child})
+      : builder = null;
+
+  const DimWhenPlaying.builder({
+    super.key,
+    required this.dim,
+    required Widget Function(BuildContext context, double opacity) this.builder,
+  }) : child = null;
+
+  /// [opacity]로 부드럽게 바꾸는 공용 래퍼 (builder로 받은 밝기를 버튼마다 적용할 때).
+  static Widget fade(double opacity, Widget child) => AnimatedOpacity(
+        opacity: opacity,
+        duration: fadeDuration,
+        curve: Curves.easeOutCubic,
+        child: child,
+      );
 
   /// 재생 중 밝기
   static const double dimOpacity = 0.21;
@@ -26,15 +44,13 @@ class _DimWhenPlayingState extends State<DimWhenPlaying> {
 
   @override
   Widget build(BuildContext context) {
+    final opacity = widget.dim && !_hover ? DimWhenPlaying.dimOpacity : 1.0;
     return MouseRegion(
       onEnter: (_) => setState(() => _hover = true),
       onExit: (_) => setState(() => _hover = false),
-      child: AnimatedOpacity(
-        opacity: widget.dim && !_hover ? DimWhenPlaying.dimOpacity : 1.0,
-        duration: DimWhenPlaying.fadeDuration,
-        curve: Curves.easeOutCubic,
-        child: widget.child,
-      ),
+      child: widget.builder != null
+          ? widget.builder!(context, opacity)
+          : DimWhenPlaying.fade(opacity, widget.child!),
     );
   }
 }

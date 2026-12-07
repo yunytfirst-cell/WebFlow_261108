@@ -741,10 +741,12 @@ class _MainAreaState extends State<MainArea> with WindowListener {
                                                   isRunning) {
                                                 return const SizedBox.shrink();
                                               }
-                                              // v1.16.6: 재생 중엔 하단 버튼을 35% 밝기로 (마우스 올리면 밝게)
-                                              return DimWhenPlaying(
+                                              // v1.16.6: 재생 중엔 하단 버튼을 어둡게 (마우스 올리면 밝게)
+                                              // v1.16.8: 재생 버튼 안 물은 어둡게 하지 않는다 → 밝기를 SetGroup에 넘김
+                                              return DimWhenPlaying.builder(
                                                 dim: isRunning,
-                                                child: SetGroup(
+                                                builder: (context, controlOpacity) => SetGroup(
+                                                controlOpacity: controlOpacity,
                                                 isRunning: isRunning,
                                                 onToggle: () {
                                                   if (seconds <= 0) {

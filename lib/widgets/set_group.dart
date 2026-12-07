@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'clay_button.dart';
+import 'dim_when_playing.dart';
 import 'water_fill_button.dart';
 import '../models/design_theme.dart';
 
@@ -19,6 +20,10 @@ class SetGroup extends StatelessWidget {
   /// 재생 버튼만 키우는 배율 (Trip 모드 = [tripPlayScale], 나머지 1).
   final double playScale;
 
+  /// 리셋·소리 버튼과 재생 버튼 테두리·아이콘 밝기(재생 중 어둡게, v1.16.6).
+  /// 재생 버튼 안 물은 이 값을 따르지 않고 늘 밝다(v1.16.8 사용자 지시 "채워지는 표시는 밝게").
+  final double controlOpacity;
+
   const SetGroup({
     super.key,
     required this.isRunning,
@@ -31,6 +36,7 @@ class SetGroup extends StatelessWidget {
     required this.screenMaxWidth, // [추가]
     this.progress = 0,
     this.playScale = 1,
+    this.controlOpacity = 1,
   });
 
   /// Trip 모드 재생 버튼 배율 (2026-12-07 사용자 지시 "아이콘 1.5배", v1.14.7).
@@ -74,7 +80,7 @@ class SetGroup extends StatelessWidget {
           child: Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              ClayButton(
+              DimWhenPlaying.fade(controlOpacity, ClayButton(
                 icon: Icons.replay_circle_filled,
                 baseColor: theme.backgroundColor.withAlpha(90),
                 size: buttonSize * 0.8, // 보조 버튼
@@ -82,7 +88,7 @@ class SetGroup extends StatelessWidget {
                 onPressed: onReset,
                 tooltip: "초기화",
                 textColor: theme.textColor,
-              ),
+              )),
               const SizedBox(width: 30 * sizeScale),
               WaterFillButton(
                 progress: progress,
@@ -94,9 +100,10 @@ class SetGroup extends StatelessWidget {
                 baseColor: theme.primaryColor.withAlpha(90),
                 iconColor: theme.textColor,
                 tooltip: isRunning ? "일시정지" : "시작",
+                controlOpacity: controlOpacity,
               ),
               const SizedBox(width: 30 * sizeScale),
-              ClayButton(
+              DimWhenPlaying.fade(controlOpacity, ClayButton(
                 icon: isAlarmOn ? Icons.volume_up : Icons.volume_off,
                 baseColor: isAlarmOn ? theme.primaryColor.withAlpha(90) : theme.backgroundColor.withAlpha(90),
                 size: buttonSize * 0.8, // 보조 버튼
@@ -104,7 +111,7 @@ class SetGroup extends StatelessWidget {
                 onPressed: onToggleSound,
                 tooltip: "사운드 토글",
                 textColor: theme.textColor,
-              ),
+              )),
             ],
           ),
         ),
