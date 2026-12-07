@@ -17,10 +17,11 @@
 ## 작업이 끝나면 (묻지 말고 이 순서로)
 
 1. `flutter analyze lib test` / `flutter test` 통과 (기존 경고 8개만 남아야 함 — main.dart curly_braces 8개. 2026-11-24 goal_title_display viewportHeight 경고 해소)
-2. 관련 SKILL.md 갱신 (규격이 바뀌었으면 reference 사본도)
-3. 앱 코드가 바뀌었으면 버전 올리기: `pubspec.yaml`·`lib/app_version.dart`·`CHANGELOG.md` (`flow-versioning`)
-4. 커밋 → 현재 작업 브랜치와 버전 태그(vX.Y.Z)를 `origin`(GitHub `yunytfirst-cell/WebFlow_261108`)에 push. main에 직접 push·병합은 먼저 확인.
-5. `python tools/run_app.py`로 앱을 실행해 화면에 띄우고, 무엇을 확인하면 되는지 알려준다.
+2. 화면(버튼·아이콘·색·배치·움직임)을 바꿨으면 `flow-design-principles` 0장·3장 체크리스트로 다시 점검하고 답변에 `디자인 점검: 0 ✅ · 8 ⚠(이유) …` 한 줄로 보고 (작업 전에도 같은 skill을 먼저 연다, 2026-12-07 사용자 지시)
+3. 관련 SKILL.md 갱신 (규격이 바뀌었으면 reference 사본도)
+4. 앱 코드가 바뀌었으면 버전 올리기: `pubspec.yaml`·`lib/app_version.dart`·`CHANGELOG.md` (`flow-versioning`)
+5. 커밋 → 현재 작업 브랜치와 버전 태그(vX.Y.Z)를 `origin`(GitHub `yunytfirst-cell/WebFlow_261108`)에 push. main에 직접 push·병합은 먼저 확인.
+6. `python tools/run_app.py`로 앱을 실행해 화면에 띄우고, 무엇을 확인하면 되는지 알려준다.
 
 ## Skills (.claude/skills/)
 

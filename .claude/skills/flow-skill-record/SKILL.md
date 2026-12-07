@@ -71,7 +71,7 @@ description: Flow 프로젝트에서 skill(.claude/skills) 기록 규칙과 자�
 
 | 훅 | 파일 | 하는 일 |
 |---|---|---|
-| UserPromptSubmit | `.claude/hooks/list-sidebar-reminder.sh` | 요청마다 이 규칙을 상기 문구로 넣음 |
+| UserPromptSubmit | `.claude/hooks/list-sidebar-reminder.sh` | 요청마다 이 규칙을 상기 문구로 넣음 (2026-12-07부터 [디자인 점검] 문구 포함 → flow-design-principles) |
 | Stop | `.claude/hooks/skill-record-guard.sh` | 앱 코드(`lib/ windows/ tools/ pubspec.yaml`)가 커밋 안 된 변경 또는 마지막 커밋(HEAD)에서 바뀌었는데 `.claude/skills/`는 안 바뀌었으면 종료를 한 번 막음 (두 번째는 메시지만, 무한 반복 방지) |
 | Stop | `.claude/hooks/list-sidebar-guard.sh` | 리스트 관련 파일 변경 시 테스트·reference 사본·SKILL.md 점검 (flow-list-sidebars) |
 
