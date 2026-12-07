@@ -22,7 +22,6 @@ import 'widgets/modes/info_bar_mode_view.dart';
 import 'widgets/modes/timeline_mode_view.dart';
 import 'widgets/modes/slim_mode_view.dart';
 import 'widgets/modes/trip_mode_view.dart';
-import 'widgets/modes/trip_window.dart';
 import 'widgets/scaled_area.dart';
 import 'services/trip_background_settings.dart';
 import 'services/monitor_tracker.dart';
@@ -601,10 +600,8 @@ class _MainAreaState extends State<MainArea> with WindowListener {
                   bgVideoPath: _bgVideoPath,
                   bgOpacity: _bgOpacity,
                   videoPlayerController: _videoPlayerController,
-                  // 2026-12-07 사용자 지시: Trip 모드 앱 배경 = 창문 벽 색
-                  backgroundColor: _currentMode == DisplayMode.trip
-                      ? TripWindow.wallColor
-                      : _currentTheme.backgroundColor,
+                  // 2026-12-07 사용자 지시: 모든 모드 앱 배경 = 완전 검정 (v1.14.4)
+                  backgroundColor: BackgroundEngine.appBackgroundColor,
                 ),
                 SafeArea(
                   child: Column(

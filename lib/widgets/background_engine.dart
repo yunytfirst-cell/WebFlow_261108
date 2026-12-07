@@ -3,6 +3,9 @@ import 'package:flutter/material.dart';
 import 'package:video_player/video_player.dart';
 
 class BackgroundEngine extends StatelessWidget {
+  /// 앱 배경색 (2026-12-07 사용자 지시 "배경색을 완전 블랙으로", 모든 모드).
+  static const Color appBackgroundColor = Color(0xFF000000);
+
   final String bgVideoPath;
   final double bgOpacity;
   final VideoPlayerController? videoPlayerController;

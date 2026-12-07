@@ -54,7 +54,7 @@ powershell -NoProfile -Command "Add-Type -AssemblyName System.Windows.Forms; [Sy
 - **모니터 구분**: `screen_retriever`의 `Display.id`는 Windows에서 **모두 0**이다(실측). 그래서 작업 영역 왼쪽 위 좌표(`MonitorTracker.keyOf`)로 구분하고, 창 가운데가 든 모니터를 고른다(`indexContaining`, 없으면 가장 가까운 모니터).
 - **재현·확인** (`tools/win_probe.ps1`, PowerShell. 좌표는 물리 픽셀):
   1. 앱을 실행한다.
-  2. `win_probe.ps1 click 385 76`을 4번 해서 Trip으로 바꾼다. 클릭이 빠질 수 있으니 `shot`으로 모드 이름을 꼭 확인한다.
+  2. `win_probe.ps1 click 385 76`을 4번 해서 Trip으로 바꾼다. **클릭 하나가 자주 빠진다**(두 번 연속으로 SLIM에서 멈춤). 그래서 `shot`으로 모드 이름을 확인하고, SLIM이면 한 번 더 누른다.
   3. `move X Y`로 창을 옮기고, 7초 뒤 1.5초 간격으로 `shot`을 두 장 찍는다.
   4. 창 가운데 영역 픽셀이 얼마나 바뀌었는지 센다. 0이면 멈춘 것, 약 2000이면 재생 중이다.
   - 이 PC 모니터: 주 모니터 (0,0) 2560×1440, 아래 모니터 (0,1440) 1920×1080, 왼쪽 세로 모니터 (-1080,0) 1080×1920.

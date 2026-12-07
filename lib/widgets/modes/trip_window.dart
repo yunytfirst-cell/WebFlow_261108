@@ -23,18 +23,34 @@ class TripWindow extends StatefulWidget {
 
   /// 창 전체 가로:세로 비율 (사진 517×625).
   static const double aspectRatio = 517 / 625;
-  static const double wallRadiusRatio = 0.16;
-  static const double bezelInsetRatio = 0.07;
-  static const double glassInsetRatio = 0.06;
-  static const double glassRadiusRatio = 0.42;
-  static const double shadeHandleWidthRatio = 0.28;
-  static const double shadeHandleHeightRatio = 0.03;
 
-  static const Color wallColor = Color(0xFF2B2620);
-  static const Color bezelLight = Color(0xFFE4E0D8);
-  static const Color bezelDark = Color(0xFF6E6A63);
-  static const Color skyTop = Color(0xFFB9C6CC);
-  static const Color skyBottom = Color(0xFFF0C6A0);
+  // ── 액자 규격 (v1.14.4, Figma "Flow Trip 창문 액자" 1:2와 같은 값) ──
+  // 바깥 → 안쪽 순서로: 벽 → 바깥 테 → 밝은 테두리 → 안쪽 턱 → 유리.
+  // 위치·두께는 창 폭(W)·높이(H) 비율, 모서리는 짧은 변 × capsuleRadius.
+  static const double capsuleRadius = 0.48;
+  static const double wallRadiusRatio = 0.08; // × W
+  static const double shellInsetX = 0.045, shellInsetY = 0.01; // × W, × H
+  static const double bezelInset = 0.022; // × W
+  static const double bevelInset = 0.075; // × W (위는 ×1.15, 아래는 ×1.0)
+  static const double bevelTopFactor = 1.15;
+  static const double glassInset = 0.012; // × W
+  static const double slotWidth = 0.32, slotHeight = 0.022; // × W, × H
+
+  // 색 (왼쪽에서 빛이 들어오는 입체감: 왼쪽 밝고 오른쪽 어둡다)
+  static const List<Color> wallColors = [Color(0xFF2E2821), Color(0xFF1A1612), Color(0xFF050403)];
+  static const List<double> wallStops = [0.0, 0.7, 1.0];
+  static const List<Color> shellColors = [Color(0xFF4A433A), Color(0xFF2A251F), Color(0xFF141210)];
+  static const Color shellRim = Color(0x4DD9D0BF);
+  static const List<Color> bezelColors = [Color(0xFFECE5D6), Color(0xFFCFC7B7), Color(0xFF8E8679), Color(0xFF5E574D)];
+  static const List<double> bezelStops = [0.0, 0.3, 0.75, 1.0];
+  static const List<Color> bevelColors = [Color(0xFFB7AE9E), Color(0xFF7C7468), Color(0xFF3F3A33)];
+  static const List<Color> slotColors = [Color(0xFF7D766B), Color(0xFFC9C1B2)];
+  static const Color slotBorder = Color(0x993A352E);
+  static const List<Color> skyColors = [Color(0xFFAFC0CA), Color(0xFFE9C9A6), Color(0xFFF2C49A)];
+  static const List<double> skyStops = [0.0, 0.55, 1.0];
+  static const Color glassShadow = Color(0x8C000000); // 유리 안쪽 그림자
+  static const Offset glassShadowOffset = Offset(-3, 4);
+  static const double glassShadowBlur = 7.0; // sigma
 
   static const List<String> videoExtensions = [
     '.mp4',
@@ -122,70 +138,146 @@ class _TripWindowState extends State<TripWindow> {
         gradient: LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
-          colors: [TripWindow.skyTop, TripWindow.skyBottom],
+          colors: TripWindow.skyColors,
+          stops: TripWindow.skyStops,
         ),
       ),
     );
   }
 
+  static LinearGradient _leftLit(List<Color> colors, [List<double>? stops]) =>
+      LinearGradient(colors: colors, stops: stops);
+
+  static BorderRadius _capsule(Rect r) =>
+      BorderRadius.circular(r.shortestSide * TripWindow.capsuleRadius);
+
   @override
   Widget build(BuildContext context) {
     final w = widget.width;
     final h = w / TripWindow.aspectRatio;
-    final bezelInset = w * TripWindow.bezelInsetRatio;
-    final glassInset = w * TripWindow.glassInsetRatio;
-    final innerW = w - 2 * (bezelInset + glassInset);
+    final shell = Rect.fromLTWH(
+      w * TripWindow.shellInsetX,
+      h * TripWindow.shellInsetY,
+      w * (1 - 2 * TripWindow.shellInsetX),
+      h * (1 - 2 * TripWindow.shellInsetY),
+    );
+    final bezel = shell.deflate(w * TripWindow.bezelInset);
+    final ii = w * TripWindow.bevelInset;
+    final bevel = Rect.fromLTRB(
+      bezel.left + ii,
+      bezel.top + ii * TripWindow.bevelTopFactor,
+      bezel.right - ii,
+      bezel.bottom - ii,
+    );
+    final glass = bevel.deflate(w * TripWindow.glassInset);
+    final slotW = w * TripWindow.slotWidth, slotH = h * TripWindow.slotHeight;
+    final slot = Rect.fromLTWH(
+      (w - slotW) / 2,
+      bezel.top + (ii * TripWindow.bevelTopFactor - slotH) / 2,
+      slotW,
+      slotH,
+    );
+
+    Widget at(Rect r, Widget child) => Positioned.fromRect(rect: r, child: child);
+
     return SizedBox(
       key: const ValueKey('tripWindow'),
       width: w,
       height: h,
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          color: TripWindow.wallColor,
-          borderRadius: BorderRadius.circular(w * TripWindow.wallRadiusRatio),
-        ),
-        child: Padding(
-          padding: EdgeInsets.all(bezelInset),
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(innerW * 0.5),
-              gradient: const LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [TripWindow.bezelLight, TripWindow.bezelDark],
-              ),
-              boxShadow: const [
-                BoxShadow(color: Colors.black54, blurRadius: 18, spreadRadius: 2),
-              ],
-            ),
-            child: Padding(
-              padding: EdgeInsets.all(glassInset),
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(
-                      innerW * TripWindow.glassRadiusRatio,
-                    ),
-                    child: _view(),
-                  ),
-                  Align(
-                    alignment: Alignment.topCenter,
-                    child: Container(
-                      width: w * TripWindow.shadeHandleWidthRatio,
-                      height: w * TripWindow.shadeHandleHeightRatio,
-                      decoration: BoxDecoration(
-                        color: TripWindow.bezelDark,
-                        borderRadius: BorderRadius.circular(w),
-                      ),
-                    ),
-                  ),
-                ],
+      child: Stack(
+        children: [
+          // 1. 벽: 가운데 짙은 갈색 → 가장자리 거의 검정 (검정 배경에 녹아든다)
+          Positioned.fill(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(w * TripWindow.wallRadiusRatio),
+                gradient: const RadialGradient(
+                  colors: TripWindow.wallColors,
+                  stops: TripWindow.wallStops,
+                ),
               ),
             ),
           ),
-        ),
+          // 2. 바깥 테 (얇은 밝은 테두리 + 아래 그림자)
+          at(shell, DecoratedBox(
+            decoration: BoxDecoration(
+              borderRadius: _capsule(shell),
+              gradient: _leftLit(TripWindow.shellColors),
+              border: Border.all(color: TripWindow.shellRim, width: 2),
+              boxShadow: const [
+                BoxShadow(color: Color(0xB3000000), offset: Offset(0, 6), blurRadius: 24),
+              ],
+            ),
+          )),
+          // 3. 밝은 테두리: 크림 → 회갈색
+          at(bezel, DecoratedBox(
+            decoration: BoxDecoration(
+              borderRadius: _capsule(bezel),
+              gradient: _leftLit(TripWindow.bezelColors, TripWindow.bezelStops),
+              boxShadow: const [
+                BoxShadow(color: Color(0x8C000000), offset: Offset(2, 4), blurRadius: 14),
+              ],
+            ),
+          )),
+          // 4. 안쪽 턱
+          at(bevel, DecoratedBox(
+            decoration: BoxDecoration(
+              borderRadius: _capsule(bevel),
+              gradient: _leftLit(TripWindow.bevelColors),
+            ),
+          )),
+          // 5. 유리: 영상(없으면 노을 하늘) + 안쪽 그림자
+          at(glass, ClipRRect(
+            borderRadius: _capsule(glass),
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                _view(),
+                IgnorePointer(
+                  child: CustomPaint(painter: _InnerShadowPainter(_capsule(glass))),
+                ),
+              ],
+            ),
+          )),
+          // 6. 블라인드 홈 (테두리 위쪽 띠 가운데)
+          at(slot, DecoratedBox(
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(slotH / 2),
+              gradient: const LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: TripWindow.slotColors,
+              ),
+              border: Border.all(color: TripWindow.slotBorder),
+            ),
+          )),
+        ],
       ),
     );
   }
+}
+
+/// 유리 둘레 안쪽 그림자 (Figma INNER_SHADOW: 검정 55%, x −3, y 4, 흐림 14).
+class _InnerShadowPainter extends CustomPainter {
+  final BorderRadius radius;
+  _InnerShadowPainter(this.radius);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final rrect = radius.toRRect(Offset.zero & size);
+    canvas.clipRRect(rrect);
+    final outside = Path()
+      ..fillType = PathFillType.evenOdd
+      ..addRect((Offset.zero & size).inflate(40))
+      ..addRRect(rrect.shift(TripWindow.glassShadowOffset));
+    canvas.drawPath(
+      outside,
+      Paint()
+        ..color = TripWindow.glassShadow
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, TripWindow.glassShadowBlur),
+    );
+  }
+
+  @override
+  bool shouldRepaint(_InnerShadowPainter old) => old.radius != radius;
 }
