@@ -685,7 +685,11 @@ class _MainAreaState extends State<MainArea> with WindowListener {
                                               _showDailyScheduleBox,
                                           showGoalBars: showGoalBars,
                                         ),
-                                        child: TopBar(
+                                        // v1.16.9: 재생 중 Daily 박스 어둡게 → 재생 상태만 따로 듣는다
+                                        child: ValueListenableBuilder<bool>(
+                                          valueListenable: _isRunningNotifier,
+                                          builder: (context, isRunning, _) => TopBar(
+                                          playing: isRunning,
                                           selectedSubGoal: _selectedSubGoal,
                                           sidebarGoals: _mainFromAwareness
                                               ? _awarenessItems
@@ -711,6 +715,7 @@ class _MainAreaState extends State<MainArea> with WindowListener {
                                               ),
                                           onOpenDailyScheduleEditor:
                                               _openDailyScheduleDialog,
+                                        ),
                                         ),
                                       ),
                                     ),
@@ -745,8 +750,10 @@ class _MainAreaState extends State<MainArea> with WindowListener {
                                               // v1.16.8: 재생 버튼 안 물은 어둡게 하지 않는다 → 밝기를 SetGroup에 넘김
                                               return DimWhenPlaying.builder(
                                                 dim: isRunning,
-                                                builder: (context, controlOpacity) => SetGroup(
-                                                controlOpacity: controlOpacity,
+                                                builder: (context, dimmed) => SetGroup(
+                                                controlOpacity: dimmed
+                                                    ? DimWhenPlaying.dimOpacity
+                                                    : 1.0,
                                                 isRunning: isRunning,
                                                 onToggle: () {
                                                   if (seconds <= 0) {

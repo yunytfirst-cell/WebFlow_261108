@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../models/design_theme.dart';
 import '../services/daily_schedule_service.dart';
+import 'dim_when_playing.dart';
 
 class DailyScheduleBox extends StatelessWidget {
   /// 시작·끝 시간 2줄 글자 크기 (2줄이 박스 높이 64 안에 들어가게)
@@ -13,6 +14,16 @@ class DailyScheduleBox extends StatelessWidget {
   final VoidCallback? onOpenEditor;
   final double width;
 
+  /// 재생 중 어둡게(마우스 밖). 바탕·테두리·색 칸은 [playingBoxOpacity], 글자는 [playingTextOpacity]
+  /// (v1.16.9 사용자 지시 "스케줄도 하단 아이콘과 같이 플레이 시 25% 밝기, 글자는 80%, 마우스 올리면 밝게").
+  final bool dimmed;
+
+  /// 재생 중 바탕·테두리·색 칸 밝기
+  static const double playingBoxOpacity = 0.25;
+
+  /// 재생 중 글자·× 밝기
+  static const double playingTextOpacity = 0.8;
+
   const DailyScheduleBox({
     super.key,
     required this.schedule24h,
@@ -21,10 +32,26 @@ class DailyScheduleBox extends StatelessWidget {
     required this.onClose,
     this.onOpenEditor,
     required this.width,
+    this.dimmed = false,
   });
 
   @override
   Widget build(BuildContext context) {
+    // 0 = 평소, 1 = 재생 중 어둡게. 하단 버튼과 같은 시간·곡선으로 바뀐다.
+    return TweenAnimationBuilder<double>(
+      tween: Tween(end: dimmed ? 1.0 : 0.0),
+      duration: DimWhenPlaying.fadeDuration,
+      curve: Curves.easeOutCubic,
+      builder: (context, t, _) => _build(
+        1 + (playingBoxOpacity - 1) * t,
+        1 + (playingTextOpacity - 1) * t,
+      ),
+    );
+  }
+
+  /// [box] = 바탕·테두리·색 칸 밝기 배율, [text] = 글자 밝기 배율
+  Widget _build(double box, double text) {
+    final Color textColor = theme.textColor.withValues(alpha: text);
     final int currentHour = currentTime.hour;
     final timeRange = DailyScheduleService.getTimeRangeLabels(
       schedule24h,
@@ -47,16 +74,16 @@ class DailyScheduleBox extends StatelessWidget {
       foregroundDecoration: BoxDecoration(
         borderRadius: BorderRadius.circular(14),
         border: Border.all(
-          color: theme.textColor.withValues(alpha: 0.25),
+          color: theme.textColor.withValues(alpha: 0.25 * box),
           width: 1.5,
         ),
       ),
       decoration: BoxDecoration(
-        color: theme.primaryColor.withValues(alpha: 0.35),
+        color: theme.primaryColor.withValues(alpha: 0.35 * box),
         borderRadius: BorderRadius.circular(14),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.25),
+            color: Colors.black.withValues(alpha: 0.25 * box),
             blurRadius: 10,
             offset: const Offset(0, 3),
           ),
@@ -68,7 +95,7 @@ class DailyScheduleBox extends StatelessWidget {
           // 2026-11-24 사용자 지시: 현재 시간은 아이콘·감싸는 박스 없이 맨 앞에 두고,
           // 박스 왼쪽 끝부터 시간 글자 끝까지를 색 칸으로 채워 표시한다.
           Container(
-            color: theme.accentColor.withValues(alpha: 0.6),
+            color: theme.accentColor.withValues(alpha: 0.6 * box),
             padding: const EdgeInsets.symmetric(horizontal: 12),
             alignment: Alignment.center,
             child: FittedBox(
@@ -76,7 +103,7 @@ class DailyScheduleBox extends StatelessWidget {
               child: Text(
                 realTimeString,
                 style: TextStyle(
-                  color: theme.textColor,
+                  color: textColor,
                   fontSize: 20,
                   fontWeight: FontWeight.w900,
                   fontFeatures: const [FontFeature.tabularFigures()],
@@ -123,7 +150,7 @@ class DailyScheduleBox extends StatelessWidget {
                                       ),
                                       decoration: BoxDecoration(
                                         color: theme.accentColor.withValues(
-                                          alpha: 0.35,
+                                          alpha: 0.35 * box,
                                         ),
                                         borderRadius: BorderRadius.circular(6),
                                       ),
@@ -138,7 +165,7 @@ class DailyScheduleBox extends StatelessWidget {
                                             Text(
                                               label,
                                               style: TextStyle(
-                                                color: theme.textColor,
+                                                color: textColor,
                                                 fontSize: timeRangeFontSize,
                                                 height: 1.15,
                                                 fontWeight: FontWeight.bold,
@@ -157,7 +184,7 @@ class DailyScheduleBox extends StatelessWidget {
                                         maxLines: 2,
                                         overflow: TextOverflow.ellipsis,
                                         style: TextStyle(
-                                          color: theme.textColor,
+                                          color: textColor,
                                           fontSize: 16,
                                           fontWeight: FontWeight.bold,
                                         ),
@@ -180,7 +207,7 @@ class DailyScheduleBox extends StatelessWidget {
                               child: Icon(
                                 Icons.close_rounded,
                                 size: 20,
-                                color: theme.textColor.withValues(alpha: 0.8),
+                                color: theme.textColor.withValues(alpha: 0.8 * text),
                               ),
                             ),
                           ),

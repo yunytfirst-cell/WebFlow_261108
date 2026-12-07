@@ -4,6 +4,7 @@ import '../models/design_theme.dart';
 import 'top_bar_ticker.dart';
 import 'goal_title_display.dart';
 import 'daily_schedule_box.dart';
+import 'dim_when_playing.dart';
 
 /// 메인 화면 위쪽 표시부: Daily 스케줄 박스 → 목표 박스 → STEP(티커) 박스를 위에서부터 쌓는다.
 /// 2026-12-07 사용자 지시: 컨트롤 아이콘은 왼쪽 세로 줄(ControlColumn)로 옮겼다.
@@ -29,6 +30,9 @@ class TopBar extends StatefulWidget implements PreferredSizeWidget {
   final VoidCallback? onCloseDailyScheduleBox;
   final VoidCallback? onOpenDailyScheduleEditor;
 
+  /// 재생 중인지. 재생 중엔 Daily 박스를 어둡게(마우스 올리면 밝게, v1.16.9).
+  final bool playing;
+
   const TopBar({
     super.key,
     required this.selectedSubGoal,
@@ -45,6 +49,7 @@ class TopBar extends StatefulWidget implements PreferredSizeWidget {
     required this.currentTime,
     this.onCloseDailyScheduleBox,
     this.onOpenDailyScheduleEditor,
+    this.playing = false,
   });
 
   @override
@@ -227,13 +232,17 @@ class _TopBarState extends State<TopBar> {
       children.add(
         SizedBox(
           width: barWidth,
-          child: DailyScheduleBox(
+          child: DimWhenPlaying.builder(
+            dim: widget.playing,
+            builder: (context, dimmed) => DailyScheduleBox(
+            dimmed: dimmed,
             schedule24h: widget.dailySchedule,
             currentTime: widget.currentTime,
             theme: widget.theme,
             onClose: widget.onCloseDailyScheduleBox ?? () {},
             onOpenEditor: widget.onOpenDailyScheduleEditor,
             width: barWidth,
+          ),
           ),
         ),
       );

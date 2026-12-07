@@ -9,8 +9,9 @@ class DimWhenPlaying extends StatefulWidget {
   final bool dim;
   final Widget? child;
 
-  /// 밝기를 자식에게 넘겨 일부만 어둡게 할 때 (v1.16.8: 재생 버튼 안 물은 밝게 둔다).
-  final Widget Function(BuildContext context, double opacity)? builder;
+  /// 지금 어둡게 할지(재생 중 && 마우스 밖)를 자식에게 넘겨 일부만 어둡게 할 때
+  /// (v1.16.8: 재생 버튼 안 물은 밝게 둔다, v1.16.9: Daily 박스 바탕 25%·글자 80%).
+  final Widget Function(BuildContext context, bool dimmed)? builder;
 
   const DimWhenPlaying({super.key, required this.dim, required Widget this.child})
       : builder = null;
@@ -18,7 +19,7 @@ class DimWhenPlaying extends StatefulWidget {
   const DimWhenPlaying.builder({
     super.key,
     required this.dim,
-    required Widget Function(BuildContext context, double opacity) this.builder,
+    required Widget Function(BuildContext context, bool dimmed) this.builder,
   }) : child = null;
 
   /// [opacity]로 부드럽게 바꾸는 공용 래퍼 (builder로 받은 밝기를 버튼마다 적용할 때).
@@ -44,12 +45,13 @@ class _DimWhenPlayingState extends State<DimWhenPlaying> {
 
   @override
   Widget build(BuildContext context) {
-    final opacity = widget.dim && !_hover ? DimWhenPlaying.dimOpacity : 1.0;
+    final dimmed = widget.dim && !_hover;
+    final opacity = dimmed ? DimWhenPlaying.dimOpacity : 1.0;
     return MouseRegion(
       onEnter: (_) => setState(() => _hover = true),
       onExit: (_) => setState(() => _hover = false),
       child: widget.builder != null
-          ? widget.builder!(context, opacity)
+          ? widget.builder!(context, dimmed)
           : DimWhenPlaying.fade(opacity, widget.child!),
     );
   }

@@ -378,6 +378,58 @@ void main() {
   });
 
   // Daily 스케줄 표시바는 목표·STEP 바와 같은 폭, 현재 시간은 왼쪽 끝
+  // v1.16.9 사용자 지시: 재생 중 Daily 박스 25%, 글자 80%, 마우스 올리면 밝게
+  testWidgets('재생 중 Daily 박스는 바탕 25%·글자 80%, 마우스를 올리면 원래 밝기', (tester) async {
+    tester.view.physicalSize = const Size(1280, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final controller = ScrollController();
+    addTearDown(controller.dispose);
+    final theme = AppThemeData.getTheme(AppThemeMode.values.first);
+    Widget bar(bool playing) => MaterialApp(
+          home: Scaffold(
+            body: TopBar(
+              selectedSubGoal: '',
+              sidebarGoals: const [],
+              scrollController: controller,
+              maxWidth: 1280,
+              maxHeight: 800,
+              onClose: () {},
+              theme: theme,
+              currentTime: DateTime(2026, 11, 24, 9, 5),
+              showDailyScheduleBox: true,
+              dailySchedule: List.filled(27, '운동'),
+              playing: playing,
+            ),
+          ),
+        );
+    double boxAlpha() => (tester
+            .widget<Container>(find.descendant(of: find.byType(DailyScheduleBox), matching: find.byType(Container)).first)
+            .decoration as BoxDecoration)
+        .color!
+        .a;
+    double textAlpha() => tester.widget<Text>(find.text('09:05')).style!.color!.a;
+    final baseBox = theme.primaryColor.withValues(alpha: 0.35).a;
+
+    await tester.pumpWidget(bar(false));
+    expect(boxAlpha(), closeTo(baseBox, 0.01));
+    expect(textAlpha(), closeTo(1, 0.01));
+
+    await tester.pumpWidget(bar(true));
+    await tester.pumpAndSettle();
+    expect(boxAlpha(), closeTo(baseBox * DailyScheduleBox.playingBoxOpacity, 0.01));
+    expect(textAlpha(), closeTo(DailyScheduleBox.playingTextOpacity, 0.01));
+
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: Offset.zero);
+    addTearDown(mouse.removePointer);
+    await mouse.moveTo(tester.getCenter(find.byType(DailyScheduleBox)));
+    await tester.pumpAndSettle();
+    expect(boxAlpha(), closeTo(baseBox, 0.01));
+    expect(textAlpha(), closeTo(1, 0.01));
+  });
+
   testWidgets('Daily 스케줄 표시바 정렬과 현재 시간 위치', (tester) async {
     tester.view.physicalSize = const Size(1280, 800);
     tester.view.devicePixelRatio = 1;
