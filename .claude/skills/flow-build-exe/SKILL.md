@@ -105,6 +105,7 @@ host=github.com
 - 빌드 기록: v1.16.9+76 → 같은 요청 반복, `--skip-build --install`(Release app.so 19:33:35 > 코드 커밋 19:33:04), 설치본 17,858,048 bytes, 파일 버전 1.16.9+76, lnk로 실행해 창 제목 `Flow v1.16.9` 확인 (2026-12-07, 약 1분). 크기가 v1.16.8과 같아도 이상 아님 — 파일 버전·창 제목으로 본다.
 - 빌드 기록: v1.16.16+83 → "실행파일 만들고 바탕화면에 업데이트" = `--skip-build --install`(Release app.so 00:22:08 > 코드 커밋 00:21:36), 설치본 17,686,016 bytes, 파일 버전 1.16.16+83, lnk로 실행해 창 제목 `Flow v1.16.16` 확인 (2026-12-08, 약 1분).
 - 빌드 기록: v1.17.1+85 → `--skip-build --install`(run_app 빌드 14:51 = 마지막 코드 커밋과 같은 시각, 창 제목 v1.17.1 확인한 빌드), `dist\Flow.exe` 16.9MB, 설치본 FileVersion 1.17.1+85, 바탕화면 `Flow.lnk` → 설치본, `ie4uinit -show`, lnk 실행 창 제목 `Flow v1.17.1` 확인 (2026-12-08). 실행 중이던 run_app 앱(build\Releaselow.exe)은 설치본과 다른 파일이라 설치를 막지 않는다.
+- 빌드 기록: v1.17.3+87 → `--skip-build --install`(Release 빌드 18:02:36 > 마지막 코드 커밋 18:02:07), `dist\Flow.exe` 16.9MB, 설치본 FileVersion 1.17.3+87, 바탕화면 `Flow.lnk` → 설치본, `ie4uinit -show`, lnk 실행 창 제목 `Flow v1.17.3` 확인 (2026-12-08).
 - 빠른 방법(2026-11-25): `build/windows/x64/runner/Release/flow.exe` 시각이 마지막 앱 코드 커밋(`git log -1 --format=%cd -- lib pubspec.yaml windows assets`)보다 나중이면 `--skip-build`로 묶기만 한다(작업 끝마다 run_app.py가 이미 릴리스 빌드함). 아니면 그냥 `python tools/build_exe.py`.
 - 사용자는 "실행파일들것"처럼 줄여·오타로 요청하기도 한다 → "실행파일 만들 것"으로 보고 묻지 않고 이 절차를 실행한다.
 - 버전 확인은 `$v=(Get-Item dist\Flow.exe).VersionInfo; "$($v.FileVersion)"`처럼 문자열로 찍는다(`Select` 표 출력은 줄이 잘려 `1`만 보일 때가 있었음).
