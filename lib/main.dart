@@ -12,6 +12,8 @@ import 'widgets/goal_list_sidebar.dart';
 import 'widgets/awareness_list_sidebar.dart';
 import 'widgets/settings_dialog.dart';
 import 'widgets/full_screen_button.dart';
+import 'widgets/version_label_button.dart';
+import 'services/version_notes.dart';
 import 'widgets/background_engine.dart';
 import 'widgets/daily_schedule_dialog.dart';
 import 'widgets/focus_mode/focus_mode_screen.dart';
@@ -188,6 +190,9 @@ class _MainAreaState extends State<MainArea> with WindowListener {
   bool _wasFullScreenBeforeFocus = false;
   // v1.17.1 전체 화면 버튼(오른쪽 아래)·F11·Esc. 집중모드가 켜고 끈 것도 여기에 맞춘다.
   bool _isFullScreen = false;
+
+  /// 버전 표시와 전체 화면 버튼 사이 간격 (v1.17.2)
+  static const double versionLabelGap = 8;
 
   LogicalKeyboardKey? _targetKey;
   final FocusNode _focusNode = FocusNode();
@@ -919,12 +924,17 @@ class _MainAreaState extends State<MainArea> with WindowListener {
                               ),
                             ),
                           ),
+                          // v1.17.1 전체 화면 버튼 + v1.17.2 그 왼쪽 버전 표시(v번호_날짜, 누르면 버전관리.txt).
+                          // 오른쪽 끝을 고정해 버튼 자리는 그대로, 글자는 버튼 세로 가운데에 맞춘다.
                           if (_isDesktop)
                             Positioned(
-                              left: _fullScreenButtonLeft(
-                                constraints,
-                                screenSize,
-                              ),
+                              right:
+                                  _mobileAreaWidth(constraints) -
+                                  _fullScreenButtonLeft(
+                                    constraints,
+                                    screenSize,
+                                  ) -
+                                  ControlColumn.iconSizeFor(screenSize),
                               bottom:
                                   (_bottomButtonCenter(constraints) -
                                           ControlColumn.iconSizeFor(
@@ -934,7 +944,17 @@ class _MainAreaState extends State<MainArea> with WindowListener {
                                       .clamp(0.0, double.infinity),
                               child: ValueListenableBuilder<bool>(
                                 valueListenable: _isRunningNotifier,
-                                builder: (context, isRunning, _) =>
+                                builder: (context, isRunning, _) => Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    VersionLabelButton(
+                                      playing: isRunning,
+                                      fontSize: VersionLabelButton.fontSizeFor(
+                                        ControlColumn.iconSizeFor(screenSize),
+                                      ),
+                                      onPressed: VersionNotes.open,
+                                    ),
+                                    const SizedBox(width: versionLabelGap),
                                     FullScreenButton(
                                       fullScreen: _isFullScreen,
                                       playing: isRunning,
@@ -944,6 +964,8 @@ class _MainAreaState extends State<MainArea> with WindowListener {
                                       theme: _currentTheme,
                                       onPressed: _setFullScreen,
                                     ),
+                                  ],
+                                ),
                               ),
                             ),
                         ],

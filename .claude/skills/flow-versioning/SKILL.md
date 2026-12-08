@@ -19,20 +19,30 @@ description: Flow 앱 버전 번호(pubspec version, lib/app_version.dart), CHAN
 - 문서·skill·tools만 바꾼 커밋은 버전을 올리지 않는다(앱이 같으므로).
 - 한 요청 안에서 커밋이 여러 개여도 버전은 한 번만 올린다. 단, 이미 태그를 push한 뒤 같은 요청에서 다시 고쳤으면 태그를 옮기지 말고(force 금지) 다음 작은 번호로 올린다.
 
-## 버전이 적힌 곳 (셋 다 함께 고친다)
+## 버전이 적힌 곳 (넷 다 함께 고친다, v1.17.2부터 버전관리.txt 포함)
 
 1. `pubspec.yaml` → `version: 1.1.1+5`
    - Windows 빌드가 이 값을 `flow.exe` 파일 속성(파일 버전·제품 버전)에 자동으로 넣는다(`windows/runner/Runner.rc`의 FLUTTER_VERSION).
 2. `lib/app_version.dart` → `appVersion = '1.1.1'`, `appBuild = 5`
    - 창 제목 `Flow v1.1.1` (`lib/main.dart` WindowOptions.title)
    - 설정 창 왼쪽 아래 `Flow v1.1.1 (빌드 5)` (`lib/widgets/settings_dialog.dart` actions)
+   - `appDate = '2026-12-08'` (CHANGELOG 맨 위 날짜와 같게) → `appVersionDateLabel` `v1.17.2_2026-12-08` = 화면 오른쪽 아래 버전 표시 (v1.17.2)
 3. `CHANGELOG.md` 맨 위에 새 항목:
    ```
    ## 1.1.1 (+5) — 2026-11-21
    - 사용자가 알아볼 말로 바뀐 점 한 줄씩
    ```
 
-`test/app_version_test.dart`가 (1)=(2), CHANGELOG 맨 위=현재 버전인지 검사한다. 하나만 고치면 `flutter test`가 실패한다.
+4. 프로젝트 폴더 `버전관리.txt` [최근 수정사항] **맨 위**에 `vX.Y.Z_날짜  제목` + 사용자가 알아볼 쉬운 말 1~3줄(`- `). 
+
+### 버전관리.txt (v1.17.2 사용자 지시 "Cost Calculator 버전관리.txt 구조를 만들고 skill을 참조해서", 원본 규칙 = `09.Cost Calculator_261130/.claude/skills/cost-calculator/references/절차.md`)
+- **사용자 메모 파일**(CHANGELOG.md와 별개, 자동 생성·동기화 안 함). 순서: `**머리말**` → `**[수정사항]**`(사용자가 적는 칸, Claude는 글을 고치지 않음) → `**[최근 수정사항]**`(최신 위) → `**[수정진행완료]**`.
+- **`**…**` 줄은 수정금지**(머리말·칸 이름·구분선): 형식·글자를 바꾸지 않는다.
+- "버전관리 txt 수정사항 해라" → [수정사항] 항목을 계획·확인 후 처리 → 끝나면 그 항목을 글자 그대로 맨 아래 [수정진행완료]로 옮기고 줄 끝에 `→ 완료 vX.Y.Z_날짜`, [최근 수정사항] 맨 위에 새 버전.
+- 고치기 전 Read. 메모장이 열려 있으면(`Get-Process notepad`) 제목이 `*버전관리.txt`(저장 안 된 글)인지 보고, 그렇다면 파일을 고치지 말고 사용자가 저장한 뒤 다시 읽어 합친다. 끝나면 "메모장을 닫았다 다시 여세요"라고 알린다(열린 메모장이 저장하면 덮어씀). 메모장은 Claude가 닫지 않는다.
+- 앱의 버전 표시를 누르면 `VersionNotes.open()`(`lib/services/version_notes.dart`, 경로 고정 `C:\AppProject.Project.FlowWork_260201low\버전관리.txt` — 설치본은 문서\FlowApp에서 실행되어 프로젝트 폴더를 모름, 사용자 선택) → `explorer /select,경로` → `notepad 경로`.
+
+`test/app_version_test.dart`가 (1)=(2), CHANGELOG 맨 위=현재 버전, 맨 위 날짜=appDate, 버전관리.txt 맨 위 최근 수정사항=`appVersionDateLabel`·칸 순서를 검사한다. 하나만 고치면 `flutter test`가 실패한다.
 - **버전을 올린 뒤 반드시 `flutter test` 전체를 다시 돌리고 커밋한다** (2026-11-28 실수: v1.7.6에서 `appVersion`만 바꾸고 `appBuild`를 그대로 둔 채, 올리기 전에 돌린 테스트 결과만 보고 태그까지 push → 다음 요청에서 발견, 태그를 옮기지 않고 1.7.7로 바로잡음). `appVersion`과 `appBuild` 두 줄을 같이 고친다.
 
 ## 절차 (앱 코드 변경 작업 끝에)

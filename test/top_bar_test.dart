@@ -11,6 +11,8 @@ import 'package:flow/widgets/goal_title_display.dart';
 import 'package:flow/widgets/top_bar.dart';
 import 'package:flow/widgets/scaled_area.dart';
 import 'package:flow/widgets/full_screen_button.dart';
+import 'package:flow/widgets/version_label_button.dart';
+import 'package:flow/app_version.dart';
 import 'package:flow/widgets/top_bar_ticker.dart';
 import 'package:flow/widgets/finish_flag_icon.dart';
 import 'package:flutter/material.dart';
@@ -760,6 +762,27 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byIcon(Icons.fullscreen_exit), findsOneWidget);
     expect(find.byTooltip(FullScreenButton.exitTooltip), findsOneWidget);
+    expect(tester.widget<AnimatedOpacity>(find.byType(AnimatedOpacity)).opacity, DimWhenPlaying.dimOpacity);
+  });
+
+  testWidgets('버전 표시: v번호_날짜, 누르면 onPressed, 재생 중엔 흐림, 밝은 글자색 (v1.17.2)', (tester) async {
+    var pressed = 0;
+    Future<void> pump(bool playing) => tester.pumpWidget(MaterialApp(
+          home: Scaffold(
+            body: Center(
+              child: VersionLabelButton(playing: playing, fontSize: 12, onPressed: () => pressed++),
+            ),
+          ),
+        ));
+    await pump(false);
+    expect(find.text(appVersionDateLabel), findsOneWidget);
+    expect(RegExp(r'^v\d+\.\d+\.\d+_\d{4}-\d{2}-\d{2}$').hasMatch(appVersionDateLabel), isTrue);
+    await tester.tap(find.byKey(const ValueKey('versionLabel')));
+    expect(pressed, 1);
+    expect(VersionLabelButton.textColor.computeLuminance(), greaterThan(0.3)); // 검정 바탕에서 보임
+    expect(VersionLabelButton.fontSizeFor(20), 11.0); // 최소 11px
+    await pump(true);
+    await tester.pumpAndSettle();
     expect(tester.widget<AnimatedOpacity>(find.byType(AnimatedOpacity)).opacity, DimWhenPlaying.dimOpacity);
   });
 }
