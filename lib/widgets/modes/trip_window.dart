@@ -158,8 +158,9 @@ class _TripWindowState extends State<TripWindow> {
     final path = paths[_index];
     // 열 수 없는 파일은 건너뛴다 (목록을 한 바퀴 돌면 멈춤)
     Future<void> skip() async {
-      if (skipped + 1 >= paths.length || serial != _loadSerial || !mounted)
+      if (skipped + 1 >= paths.length || serial != _loadSerial || !mounted) {
         return;
+      }
       _index = (_index + 1) % paths.length;
       await _load(skipped: skipped + 1);
     }

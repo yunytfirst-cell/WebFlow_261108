@@ -87,6 +87,13 @@ class TopBar extends StatefulWidget implements PreferredSizeWidget {
     return leftInset + (maxWidth - barWidthFor(maxWidth)) / 2 * displayScale;
   }
 
+  /// 화면에 보이는 Daily 박스 오른쪽 끝 x. v1.17.1: 오른쪽 아래 전체 화면 버튼 가운데를 이 x에 맞춘다.
+  static double dailyRightFor(double areaWidth, double leftInset) {
+    final double maxWidth = (areaWidth - leftInset) / displayScale;
+    return dailyLeftFor(areaWidth, leftInset) +
+        barWidthFor(maxWidth) * displayScale;
+  }
+
   /// 목표·STEP 글자 크기 (예전 규칙 그대로: 창 크기 기준 값, 바 폭이 좁으면 폭×0.045, 최소 11).
   static double tickerFontSizeFor(double maxWidth, double maxHeight) {
     final double containerHeight = (maxHeight * 0.2)

@@ -10,6 +10,7 @@ import 'package:flow/widgets/goal_list_sidebar.dart';
 import 'package:flow/widgets/goal_title_display.dart';
 import 'package:flow/widgets/top_bar.dart';
 import 'package:flow/widgets/scaled_area.dart';
+import 'package:flow/widgets/full_screen_button.dart';
 import 'package:flow/widgets/top_bar_ticker.dart';
 import 'package:flow/widgets/finish_flag_icon.dart';
 import 'package:flutter/material.dart';
@@ -653,6 +654,18 @@ void main() {
                 theme: theme,
               ),
             ),
+            // v1.17.1: 오른쪽 아래 전체 화면 버튼 가운데 x = Daily 박스 오른쪽 끝
+            Positioned(
+              left: TopBar.dailyRightFor(screen.width, colW) - ControlColumn.iconSizeFor(screen) / 2,
+              bottom: 0,
+              child: FullScreenButton(
+                fullScreen: false,
+                playing: false,
+                size: ControlColumn.iconSizeFor(screen),
+                theme: theme,
+                onPressed: () {},
+              ),
+            ),
           ]),
         ),
       ));
@@ -660,6 +673,9 @@ void main() {
       final toggleX = tester.getCenter(find.byTooltip('컨트롤 접기')).dx;
       expect(left, moreOrLessEquals(boxLeft, epsilon: 0.5), reason: '$screen');
       expect(toggleX, moreOrLessEquals(boxLeft, epsilon: 0.5), reason: '$screen');
+      final boxRight = tester.getRect(find.byType(DailyScheduleBox)).right;
+      expect(tester.getCenter(find.byTooltip(FullScreenButton.enterTooltip)).dx,
+          moreOrLessEquals(boxRight, epsilon: 0.5), reason: '$screen');
       expect(tester.takeException(), isNull);
     }
   });
@@ -719,4 +735,32 @@ void main() {
       expect(await iconColor(1.0), theme.textColor, reason: theme.name); // 밝을 때는 테마 글자색 그대로
     }
   });
+
+  testWidgets('전체 화면 버튼: 꺼져 있으면 ⛶ 켜기, 켜져 있으면 끝내기 아이콘, 재생 중엔 흐림', (tester) async {
+    final theme = AppThemeData.getTheme(AppThemeMode.values.first);
+    var pressed = 0;
+    Future<void> pump(bool full, bool playing) => tester.pumpWidget(MaterialApp(
+          home: Scaffold(
+            body: Center(
+              child: FullScreenButton(
+                fullScreen: full,
+                playing: playing,
+                size: 40,
+                theme: theme,
+                onPressed: () => pressed++,
+              ),
+            ),
+          ),
+        ));
+    await pump(false, false);
+    expect(find.byIcon(Icons.fullscreen), findsOneWidget);
+    await tester.tap(find.byTooltip(FullScreenButton.enterTooltip));
+    expect(pressed, 1);
+    await pump(true, true);
+    await tester.pumpAndSettle();
+    expect(find.byIcon(Icons.fullscreen_exit), findsOneWidget);
+    expect(find.byTooltip(FullScreenButton.exitTooltip), findsOneWidget);
+    expect(tester.widget<AnimatedOpacity>(find.byType(AnimatedOpacity)).opacity, DimWhenPlaying.dimOpacity);
+  });
 }
+

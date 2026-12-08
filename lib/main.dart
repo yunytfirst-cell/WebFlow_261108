@@ -11,6 +11,7 @@ import 'widgets/set_group.dart';
 import 'widgets/goal_list_sidebar.dart';
 import 'widgets/awareness_list_sidebar.dart';
 import 'widgets/settings_dialog.dart';
+import 'widgets/full_screen_button.dart';
 import 'widgets/background_engine.dart';
 import 'widgets/daily_schedule_dialog.dart';
 import 'widgets/focus_mode/focus_mode_screen.dart';
@@ -185,6 +186,8 @@ class _MainAreaState extends State<MainArea> with WindowListener {
   // 2026-12-07: 시작할 때마다 문서/FlowSettings/초집중문장.txt에서 새로 읽는다
   List<String> _focusSteps = focusModeSteps;
   bool _wasFullScreenBeforeFocus = false;
+  // v1.17.1 전체 화면 버튼(오른쪽 아래)·F11·Esc. 집중모드가 켜고 끈 것도 여기에 맞춘다.
+  bool _isFullScreen = false;
 
   LogicalKeyboardKey? _targetKey;
   final FocusNode _focusNode = FocusNode();
@@ -244,6 +247,7 @@ class _MainAreaState extends State<MainArea> with WindowListener {
     if (_isDesktop) {
       _wasFullScreenBeforeFocus = await windowManager.isFullScreen();
       if (!_wasFullScreenBeforeFocus) await windowManager.setFullScreen(true);
+      if (mounted) setState(() => _isFullScreen = true);
     }
   }
 
@@ -254,6 +258,7 @@ class _MainAreaState extends State<MainArea> with WindowListener {
     _focusNode.requestFocus();
     if (_isDesktop && !_wasFullScreenBeforeFocus) {
       await windowManager.setFullScreen(false);
+      if (mounted) setState(() => _isFullScreen = false);
     }
   }
 
@@ -616,6 +621,36 @@ class _MainAreaState extends State<MainArea> with WindowListener {
     return (dailyLeft - colW / 2).clamp(0.0, double.infinity);
   }
 
+  /// 전체 화면 켜기/끄기 (v1.17.1). [on]이 없으면 바꾼다.
+  Future<void> _setFullScreen([bool? on]) async {
+    if (!_isDesktop) return;
+    final bool next = on ?? !await windowManager.isFullScreen();
+    await windowManager.setFullScreen(next);
+    if (mounted) setState(() => _isFullScreen = next);
+  }
+
+  /// 왼쪽 접기 버튼·오른쪽 전체 화면 버튼 가운데 높이(아래에서) = 하단 버튼 줄 가운데 (v1.16.5).
+  double _bottomButtonCenter(BoxConstraints constraints) =>
+      constraints.maxHeight * 0.02 +
+      SetGroup.heightFor(
+            constraints.maxWidth,
+            constraints.maxHeight,
+            _currentMode == DisplayMode.trip ? SetGroup.tripPlayScale : 1.0,
+          ) /
+          2;
+
+  // 전체 화면 버튼 왼쪽 위치: 버튼 가운데 = 화면의 Daily 박스 오른쪽 끝 (v1.17.1 사용자 지시
+  // "Daily 박스 오른쪽 끝에 수직으로 맞추어 정렬, 화면 오른쪽 아래") — 왼쪽 아이콘 줄과 좌우 대칭.
+  double _fullScreenButtonLeft(BoxConstraints constraints, Size screenSize) {
+    final double s = ControlColumn.iconSizeFor(screenSize);
+    final double areaW = _mobileAreaWidth(constraints);
+    final double right = TopBar.dailyRightFor(
+      areaW,
+      ControlColumn.outerWidthFor(s),
+    );
+    return (right - s / 2).clamp(0.0, areaW - s);
+  }
+
   double _mobileAreaWidth(BoxConstraints c) {
     final w = c.maxHeight * _mobileAspect;
     return w < c.maxWidth ? w : c.maxWidth;
@@ -638,6 +673,17 @@ class _MainAreaState extends State<MainArea> with WindowListener {
       focusNode: _focusNode,
       autofocus: true,
       onKeyEvent: (node, event) {
+        // v1.17.1: F11 = 전체 화면 켜기/끄기, Esc = 전체 화면 끝내기 (집중모드 중에는 집중모드가 Esc를 쓴다)
+        if (event is KeyDownEvent && !_focusModeActive) {
+          if (event.logicalKey == LogicalKeyboardKey.f11) {
+            _setFullScreen();
+            return KeyEventResult.handled;
+          }
+          if (event.logicalKey == LogicalKeyboardKey.escape && _isFullScreen) {
+            _setFullScreen(false);
+            return KeyEventResult.handled;
+          }
+        }
         if (event is KeyDownEvent && event.logicalKey == _targetKey) {
           _incrementCounter();
           setState(() {
@@ -708,34 +754,37 @@ class _MainAreaState extends State<MainArea> with WindowListener {
                                         // v1.16.9: 재생 중 Daily 박스 어둡게 → 재생 상태만 따로 듣는다
                                         child: ValueListenableBuilder<bool>(
                                           valueListenable: _isRunningNotifier,
-                                          builder: (context, isRunning, _) => TopBar(
-                                          playing: isRunning,
-                                          selectedSubGoal: _selectedSubGoal,
-                                          sidebarGoals: _mainFromAwareness
-                                              ? _awarenessItems
-                                              : _sidebarGoals,
-                                          scrollController:
-                                              _subGoalScrollController,
-                                          maxWidth: barMaxWidth,
-                                          maxHeight: screenSize.height,
-                                          onClose: () => setState(
-                                            () => _selectedSubGoal = "",
-                                          ),
-                                          theme: _currentTheme,
-                                          sidebarTitle: _sidebarTitle,
-                                          showGoalBars: showGoalBars,
-                                          showDailyScheduleBox:
-                                              _showDailyScheduleBox,
-                                          dailySchedule: _dailySchedule,
-                                          currentTime: _currentTime,
-                                          onCloseDailyScheduleBox: () =>
-                                              setState(
-                                                () => _showDailyScheduleBox =
-                                                    false,
+                                          builder: (context, isRunning, _) =>
+                                              TopBar(
+                                                playing: isRunning,
+                                                selectedSubGoal:
+                                                    _selectedSubGoal,
+                                                sidebarGoals: _mainFromAwareness
+                                                    ? _awarenessItems
+                                                    : _sidebarGoals,
+                                                scrollController:
+                                                    _subGoalScrollController,
+                                                maxWidth: barMaxWidth,
+                                                maxHeight: screenSize.height,
+                                                onClose: () => setState(
+                                                  () => _selectedSubGoal = "",
+                                                ),
+                                                theme: _currentTheme,
+                                                sidebarTitle: _sidebarTitle,
+                                                showGoalBars: showGoalBars,
+                                                showDailyScheduleBox:
+                                                    _showDailyScheduleBox,
+                                                dailySchedule: _dailySchedule,
+                                                currentTime: _currentTime,
+                                                onCloseDailyScheduleBox: () =>
+                                                    setState(
+                                                      () =>
+                                                          _showDailyScheduleBox =
+                                                              false,
+                                                    ),
+                                                onOpenDailyScheduleEditor:
+                                                    _openDailyScheduleDialog,
                                               ),
-                                          onOpenDailyScheduleEditor:
-                                              _openDailyScheduleDialog,
-                                        ),
                                         ),
                                       ),
                                     ),
@@ -770,45 +819,54 @@ class _MainAreaState extends State<MainArea> with WindowListener {
                                               // v1.16.8: 재생 버튼 안 물은 어둡게 하지 않는다 → 밝기를 SetGroup에 넘김
                                               return DimWhenPlaying.builder(
                                                 dim: isRunning,
-                                                builder: (context, dimmed) => SetGroup(
-                                                controlOpacity: dimmed
-                                                    ? DimWhenPlaying.dimOpacity
-                                                    : 1.0,
-                                                isRunning: isRunning,
-                                                onToggle: () {
-                                                  if (seconds <= 0) {
-                                                    _currentSecondsNotifier
-                                                            .value =
-                                                        _maxSeconds;
-                                                    setState(
-                                                      () => _clickMarkers = [],
-                                                    );
-                                                  }
-                                                  _isRunningNotifier.value =
-                                                      !_isRunningNotifier.value;
-                                                  if (!_isRunningNotifier.value)
-                                                    _finalizeAndSync();
-                                                },
-                                                onReset: _resetTimer,
-                                                isAlarmOn: _isAlarmOn,
-                                                onToggleSound:
-                                                    _toggleVideoSound,
-                                                theme: _currentTheme,
-                                                screenMaxHeight:
-                                                    constraints.maxHeight,
-                                                screenMaxWidth:
-                                                    constraints.maxWidth,
-                                                progress: _maxSeconds > 0
-                                                    ? ((_maxSeconds - seconds) /
-                                                              _maxSeconds)
-                                                          .clamp(0.0, 1.0)
-                                                    : 0.0,
-                                                playScale:
-                                                    _currentMode ==
-                                                        DisplayMode.trip
-                                                    ? SetGroup.tripPlayScale
-                                                    : 1.0,
-                                              ),
+                                                builder: (context, dimmed) =>
+                                                    SetGroup(
+                                                      controlOpacity: dimmed
+                                                          ? DimWhenPlaying
+                                                                .dimOpacity
+                                                          : 1.0,
+                                                      isRunning: isRunning,
+                                                      onToggle: () {
+                                                        if (seconds <= 0) {
+                                                          _currentSecondsNotifier
+                                                                  .value =
+                                                              _maxSeconds;
+                                                          setState(
+                                                            () =>
+                                                                _clickMarkers =
+                                                                    [],
+                                                          );
+                                                        }
+                                                        _isRunningNotifier
+                                                                .value =
+                                                            !_isRunningNotifier
+                                                                .value;
+                                                        if (!_isRunningNotifier
+                                                            .value)
+                                                          _finalizeAndSync();
+                                                      },
+                                                      onReset: _resetTimer,
+                                                      isAlarmOn: _isAlarmOn,
+                                                      onToggleSound:
+                                                          _toggleVideoSound,
+                                                      theme: _currentTheme,
+                                                      screenMaxHeight:
+                                                          constraints.maxHeight,
+                                                      screenMaxWidth:
+                                                          constraints.maxWidth,
+                                                      progress: _maxSeconds > 0
+                                                          ? ((_maxSeconds -
+                                                                        seconds) /
+                                                                    _maxSeconds)
+                                                                .clamp(0.0, 1.0)
+                                                          : 0.0,
+                                                      playScale:
+                                                          _currentMode ==
+                                                              DisplayMode.trip
+                                                          ? SetGroup
+                                                                .tripPlayScale
+                                                          : 1.0,
+                                                    ),
                                               );
                                             },
                                           ),
@@ -830,43 +888,64 @@ class _MainAreaState extends State<MainArea> with WindowListener {
                             child: ValueListenableBuilder<bool>(
                               valueListenable: _isRunningNotifier,
                               builder: (context, isRunning, _) => ControlColumn(
-                              // v1.16.6: 재생이 시작되면 아이콘 줄을 접고 접기 버튼을 어둡게
-                              playing: isRunning,
-                              iconSize: ControlColumn.iconSizeFor(screenSize),
-                            // v1.16.5: 접기 버튼 가운데 = 하단 버튼 줄(SetGroup) 가운데 높이.
-                            // 줄 아래 여백(높이 2%) + 줄 높이의 절반.
-                            toggleCenterFromBottom:
-                                constraints.maxHeight * 0.02 +
-                                SetGroup.heightFor(
-                                      constraints.maxWidth,
-                                      constraints.maxHeight,
-                                      _currentMode == DisplayMode.trip
-                                          ? SetGroup.tripPlayScale
-                                          : 1.0,
-                                    ) /
-                                    2,
-                              onDailyPressed: _openDailyScheduleDialog,
-                              onMemoPressed: _openVirtualNotepad,
-                              onToggleSiderbar: () => setState(() {
-                                _showSidebar = !_showSidebar;
-                                if (_showSidebar) {
-                                  _awarenessSidebarOnTop = false;
-                                }
-                              }),
-                              onToggleAwarenessSidebar: () => setState(() {
-                                _showAwarenessSidebar = !_showAwarenessSidebar;
-                                if (_showAwarenessSidebar) {
-                                  _awarenessSidebarOnTop = true;
-                                }
-                              }),
-                              onSettingsPressed: _showTimeEditDialog,
-                              onToggleTheme: _toggleTheme,
-                              onToggleDisplayMode: _toggleDisplayMode,
-                              currentModeName: _currentMode.name,
-                              theme: _currentTheme,
-                            ),
+                                // v1.16.6: 재생이 시작되면 아이콘 줄을 접고 접기 버튼을 어둡게
+                                playing: isRunning,
+                                iconSize: ControlColumn.iconSizeFor(screenSize),
+                                // v1.16.5: 접기 버튼 가운데 = 하단 버튼 줄(SetGroup) 가운데 높이.
+                                // 줄 아래 여백(높이 2%) + 줄 높이의 절반.
+                                toggleCenterFromBottom: _bottomButtonCenter(
+                                  constraints,
+                                ),
+                                onDailyPressed: _openDailyScheduleDialog,
+                                onMemoPressed: _openVirtualNotepad,
+                                onToggleSiderbar: () => setState(() {
+                                  _showSidebar = !_showSidebar;
+                                  if (_showSidebar) {
+                                    _awarenessSidebarOnTop = false;
+                                  }
+                                }),
+                                onToggleAwarenessSidebar: () => setState(() {
+                                  _showAwarenessSidebar =
+                                      !_showAwarenessSidebar;
+                                  if (_showAwarenessSidebar) {
+                                    _awarenessSidebarOnTop = true;
+                                  }
+                                }),
+                                onSettingsPressed: _showTimeEditDialog,
+                                onToggleTheme: _toggleTheme,
+                                onToggleDisplayMode: _toggleDisplayMode,
+                                currentModeName: _currentMode.name,
+                                theme: _currentTheme,
+                              ),
                             ),
                           ),
+                          if (_isDesktop)
+                            Positioned(
+                              left: _fullScreenButtonLeft(
+                                constraints,
+                                screenSize,
+                              ),
+                              bottom:
+                                  (_bottomButtonCenter(constraints) -
+                                          ControlColumn.iconSizeFor(
+                                                screenSize,
+                                              ) /
+                                              2)
+                                      .clamp(0.0, double.infinity),
+                              child: ValueListenableBuilder<bool>(
+                                valueListenable: _isRunningNotifier,
+                                builder: (context, isRunning, _) =>
+                                    FullScreenButton(
+                                      fullScreen: _isFullScreen,
+                                      playing: isRunning,
+                                      size: ControlColumn.iconSizeFor(
+                                        screenSize,
+                                      ),
+                                      theme: _currentTheme,
+                                      onPressed: _setFullScreen,
+                                    ),
+                              ),
+                            ),
                         ],
                       ),
                     ),
