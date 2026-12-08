@@ -79,6 +79,14 @@ class TopBar extends StatefulWidget implements PreferredSizeWidget {
   static double barWidthFor(double maxWidth) =>
       (maxWidth - sideInset * 2).clamp(120.0, maxBarWidth);
 
+  /// 화면에 보이는 Daily 박스 왼쪽 끝 x (상부 표시부를 담은 영역 기준).
+  /// 표시부는 [leftInset] 옆에서 [displayScale]로 줄어 왼쪽 위에 붙고, 바는 그 안 가운데에 놓인다.
+  /// v1.17.0: 왼쪽 컨트롤 아이콘 줄 가운데를 이 x에 맞춘다.
+  static double dailyLeftFor(double areaWidth, double leftInset) {
+    final double maxWidth = (areaWidth - leftInset) / displayScale;
+    return leftInset + (maxWidth - barWidthFor(maxWidth)) / 2 * displayScale;
+  }
+
   /// 목표·STEP 글자 크기 (예전 규칙 그대로: 창 크기 기준 값, 바 폭이 좁으면 폭×0.045, 최소 11).
   static double tickerFontSizeFor(double maxWidth, double maxHeight) {
     final double containerHeight = (maxHeight * 0.2)
@@ -235,14 +243,14 @@ class _TopBarState extends State<TopBar> {
           child: DimWhenPlaying.builder(
             dim: widget.playing,
             builder: (context, dimmed) => DailyScheduleBox(
-            dimmed: dimmed,
-            schedule24h: widget.dailySchedule,
-            currentTime: widget.currentTime,
-            theme: widget.theme,
-            onClose: widget.onCloseDailyScheduleBox ?? () {},
-            onOpenEditor: widget.onOpenDailyScheduleEditor,
-            width: barWidth,
-          ),
+              dimmed: dimmed,
+              schedule24h: widget.dailySchedule,
+              currentTime: widget.currentTime,
+              theme: widget.theme,
+              onClose: widget.onCloseDailyScheduleBox ?? () {},
+              onOpenEditor: widget.onOpenDailyScheduleEditor,
+              width: barWidth,
+            ),
           ),
         ),
       );

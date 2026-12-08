@@ -5,7 +5,8 @@ import 'trip_window.dart';
 /// 창문을 누르면 카운트가 오른다. 'CLICK TO COUNT' 문구와 사운드·리셋 아이콘은
 /// 사용자 지시로 뺐다(v1.14.1). 창문은 비율을 지키며 남는 공간을 가득 채운다.
 class TripModeView extends StatelessWidget {
-  final String videoPath;
+  /// 차례로 이어서 재생할 영상 경로들 (v1.17.0)
+  final List<String> videoPaths;
   final int reloadToken;
   final bool playing;
   final int restartToken;
@@ -14,7 +15,7 @@ class TripModeView extends StatelessWidget {
 
   const TripModeView({
     super.key,
-    required this.videoPath,
+    required this.videoPaths,
     this.reloadToken = 0,
     this.playing = true,
     this.restartToken = 0,
@@ -42,7 +43,7 @@ class TripModeView extends StatelessWidget {
             child: GestureDetector(
               onTap: onIncrement,
               child: TripWindow(
-                videoPath: videoPath,
+                videoPaths: videoPaths,
                 reloadToken: reloadToken,
                 playing: playing,
                 restartToken: restartToken,

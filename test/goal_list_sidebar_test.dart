@@ -10,6 +10,7 @@ import 'package:flow/widgets/text_format_toolbox.dart';
 import 'package:flow/widgets/list_sidebar.dart';
 import 'package:flow/widgets/run_counter_panel.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// 실제 리스트 파일(빈 내용) 하나를 임시 폴더에 만들고 경로를 돌려준다.
@@ -731,5 +732,80 @@ void main() {
     await tester.pump();
     expect(selected, '');
     expect(tester.takeException(), isNull);
+  });
+
+  // v1.17.0 사용자 지시: 1) 선택 테두리 색을 두 리스트가 서로 바꿈(끝장 주황 / 알아차림 파랑)
+  // 2) 키보드 ↑↓로 선택 항목이 위/아래로 옮겨간다(순서는 그대로, 마우스는 선택만)
+  testWidgets('두 리스트: 선택 테두리는 상대 리스트 색, ↑↓로 선택이 이웃 항목으로 옮겨간다', (tester) async {
+    setWide(tester);
+    for (final goal in [true, false]) {
+      final texts = ['하나', '둘', '셋'];
+      await tester.pumpWidget(
+        goal
+            ? goalSidebar([for (final t in texts) GoalItem(text: t)])
+            : awarenessSidebar([for (final t in texts) AwarenessItem(text: t)]),
+      );
+      final spec = goal ? ListSidebarSpec.goal : ListSidebarSpec.awareness;
+      expect(spec.selectAccent, goal ? Colors.orangeAccent : Colors.blueAccent);
+      Color borderOf(String text) {
+        final box = tester.widget<Container>(
+          find
+              .ancestor(
+                of: find.widgetWithText(TextField, text),
+                matching: find.byWidgetPredicate(
+                  (w) =>
+                      w is Container &&
+                      w.decoration is BoxDecoration &&
+                      (w.decoration as BoxDecoration).border != null,
+                ),
+              )
+              .first,
+        );
+        return ((box.decoration as BoxDecoration).border as Border).top.color;
+      }
+
+      String? selected() {
+        for (final t in texts) {
+          if (borderOf(t) != Colors.white10) return t;
+        }
+        return null;
+      }
+
+      bool focused(String text) => tester
+          .widget<TextField>(find.widgetWithText(TextField, text))
+          .focusNode!
+          .hasFocus;
+
+      // 마우스로 누르면 그 항목만 선택 (상대 리스트 색 테두리)
+      await tester.tap(find.widgetWithText(TextField, '둘'));
+      await tester.pump();
+      expect(selected(), '둘');
+      expect(
+        borderOf('둘'),
+        spec.selectAccent.withValues(alpha: 0.6),
+        reason: goal ? '끝장' : '알아차림',
+      );
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await tester.pumpAndSettle();
+      expect(selected(), '셋');
+      expect(focused('셋'), isTrue);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown); // 맨 아래에서는 그대로
+      await tester.pumpAndSettle();
+      expect(selected(), '셋');
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+      await tester.pumpAndSettle();
+      expect(selected(), '하나');
+      expect(focused('하나'), isTrue);
+      // 순서는 바뀌지 않는다
+      final shown = tester
+          .widgetList<TextField>(find.byType(TextField))
+          .map((f) => f.controller?.text)
+          .where(texts.contains)
+          .toList();
+      expect(shown, texts);
+      expect(tester.takeException(), isNull);
+    }
   });
 }

@@ -30,6 +30,8 @@ class ListSidebarItem {
   final Key id; // 각 항목의 고유 식별자
   // 글자마다 서식을 기억한다 (파일 항목 블록의 [SPAN] 줄로 저장)
   final StyledTextController controller; // 텍스트 꼬임 방지
+  // 키보드 ↑↓로 선택을 옮길 때 이 항목 입력칸에 포커스를 준다 (v1.17.0)
+  final FocusNode focusNode = FocusNode();
 
   ListSidebarItem({this.text = ""})
     : id = UniqueKey(),
@@ -45,6 +47,7 @@ class ListSidebarSpec {
     required this.defaultFileName,
     required this.logName,
     required this.accent,
+    required this.selectAccent,
     required this.panelAlpha,
     required this.dockRight,
   });
@@ -62,8 +65,12 @@ class ListSidebarSpec {
   /// 오류 로그에 쓰는 리스트 이름
   final String logName;
 
-  /// 제목 글자·항목 그라데이션·선택 테두리·순번 입력칸·접기 박스 색
+  /// 제목 글자·항목 그라데이션·순번 입력칸·접기 박스 색
   final Color accent;
+
+  /// 선택한 항목 테두리 색 (v1.17.0 사용자 지시: 두 리스트가 서로의 accent를 쓴다 —
+  /// 끝장 orangeAccent / 알아차림 blueAccent)
+  final Color selectAccent;
 
   /// 패널 바탕(검정) 불투명도
   final int panelAlpha;
@@ -79,6 +86,7 @@ class ListSidebarSpec {
     defaultFileName: '미정_스케줄',
     logName: '끝장 리스트',
     accent: Colors.blueAccent,
+    selectAccent: Colors.orangeAccent,
     panelAlpha: 220,
     dockRight: true,
   );
@@ -90,6 +98,7 @@ class ListSidebarSpec {
     defaultFileName: '미정_알아차림',
     logName: '알아차림 리스트',
     accent: Colors.orangeAccent,
+    selectAccent: Colors.blueAccent,
     panelAlpha: 200,
     dockRight: false,
   );
@@ -200,6 +209,58 @@ class _ListSidebarState<T extends ListSidebarItem>
   // 서식 툴박스가 바꿀 항목 (마지막으로 누른 항목). 순번이 바뀌어도 따라가도록 객체로 기억한다.
   T? _styleTarget;
 
+  /// 선택 항목 테두리 불투명도
+  static const double selectBorderAlpha = 0.6;
+  static const Duration selectScrollDuration = Duration(milliseconds: 150);
+
+  // 목록 전체 키보드 포커스 (접힌 항목을 ↑↓로 골랐을 때 여기로 포커스를 둔다)
+  final FocusNode _listFocus = FocusNode(debugLabel: 'listSidebarItems');
+
+  // v1.17.0 사용자 지시 "키보드 상하 화살표로 선택된 항목이 위/아래로 움직인다"(선택: 선택만 이동, 순서는 그대로).
+  // 목록 안(항목 입력칸 포함)에 포커스가 있을 때 ↑↓는 커서 이동 대신 선택 항목을 이웃 항목으로 옮긴다.
+  KeyEventResult _onListKey(FocusNode node, KeyEvent event) {
+    if (event is! KeyDownEvent && event is! KeyRepeatEvent) {
+      return KeyEventResult.ignored;
+    }
+    final key = event.logicalKey;
+    final step = key == LogicalKeyboardKey.arrowUp
+        ? -1
+        : key == LogicalKeyboardKey.arrowDown
+        ? 1
+        : 0;
+    if (step == 0 || _numberEditIndex != null) return KeyEventResult.ignored;
+    final current = _items.indexWhere((x) => identical(x, _styleTarget));
+    final next = current < 0
+        ? (step > 0 ? 0 : _items.length - 1)
+        : current + step;
+    if (next < 0 || next >= _items.length) return KeyEventResult.handled;
+    _selectItem(_items[next], down: step > 0);
+    return KeyEventResult.handled;
+  }
+
+  // 항목을 선택하고 그 입력칸(접혀 있으면 목록)에 포커스를 준 뒤 보이게 스크롤한다
+  void _selectItem(T item, {required bool down}) {
+    setState(() => _styleTarget = item);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final ctx = item.focusNode.context;
+      if (!item.collapsed && ctx != null) {
+        item.focusNode.requestFocus();
+      } else {
+        _listFocus.requestFocus();
+      }
+      if (ctx != null && ctx.mounted) {
+        Scrollable.ensureVisible(
+          ctx,
+          duration: selectScrollDuration,
+          alignmentPolicy: down
+              ? ScrollPositionAlignmentPolicy.keepVisibleAtEnd
+              : ScrollPositionAlignmentPolicy.keepVisibleAtStart,
+        );
+      }
+    });
+  }
+
   // 2026-11-24 사용자 지시 "텍스트 및 아이콘 오토레이아웃": 사이드바 폭에 따라 글자·아이콘 크기를 함께 줄인다.
   // 폭 480 이상이면 1.0, 좁아질수록 비례해서 최소 0.7까지. build에서 폭을 계산할 때 갱신한다.
   double _uiScale = 1.0;
@@ -227,6 +288,7 @@ class _ListSidebarState<T extends ListSidebarItem>
       // 기존 리스트의 컨트롤러들을 메모리에서 해제
       for (final item in _items) {
         item.controller.dispose();
+        item.focusNode.dispose();
       }
       // 초기 상태(비어있는 항목 1개)로 리셋
       _items = [widget.newItem()];
@@ -551,6 +613,7 @@ class _ListSidebarState<T extends ListSidebarItem>
     _numberFocus.dispose();
     _numberController.dispose();
     _listScroll.dispose();
+    _listFocus.dispose();
     _targetNameController.dispose();
     super.dispose();
   }
@@ -881,15 +944,19 @@ class _ListSidebarState<T extends ListSidebarItem>
                               controller: _listScroll,
                               child: Directionality(
                                 textDirection: TextDirection.ltr,
-                                child: ListView.builder(
-                                  controller: _listScroll,
-                                  itemCount: _items.length,
-                                  itemBuilder: (context, index) {
-                                    return _buildBubbleItem(
-                                      index,
-                                      _items[index].id,
-                                    );
-                                  },
+                                child: Focus(
+                                  focusNode: _listFocus,
+                                  onKeyEvent: _onListKey,
+                                  child: ListView.builder(
+                                    controller: _listScroll,
+                                    itemCount: _items.length,
+                                    itemBuilder: (context, index) {
+                                      return _buildBubbleItem(
+                                        index,
+                                        _items[index].id,
+                                      );
+                                    },
+                                  ),
                                 ),
                               ),
                             ),
@@ -974,7 +1041,7 @@ class _ListSidebarState<T extends ListSidebarItem>
         // 서식 툴박스가 바꿀 항목은 테두리를 강조한다
         border: Border.all(
           color: identical(item, _styleTarget)
-              ? _spec.accent.withValues(alpha: 0.6)
+              ? _spec.selectAccent.withValues(alpha: selectBorderAlpha)
               : Colors.white10,
         ),
       ),
@@ -1084,6 +1151,7 @@ class _ListSidebarState<T extends ListSidebarItem>
                 },
                 child: TextField(
                   controller: item.controller,
+                  focusNode: item.focusNode,
                   onTap: () => setState(() => _styleTarget = item),
                   onChanged: (val) {
                     // 입력 중 한 줄을 넘으면 접기 버튼이 나타나도록 다시 그린다
@@ -1255,6 +1323,7 @@ class _ListSidebarState<T extends ListSidebarItem>
           if (_items.length > 1) {
             if (identical(_items[index], _styleTarget)) _styleTarget = null;
             _items[index].controller.dispose();
+            _items[index].focusNode.dispose();
             _items.removeAt(index);
           } else {
             _items[0].controller.clear();

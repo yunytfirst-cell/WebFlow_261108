@@ -4,6 +4,9 @@ import '../services/daily_schedule_service.dart';
 import 'dim_when_playing.dart';
 
 class DailyScheduleBox extends StatelessWidget {
+  /// 시계 ':' 깜빡임 (1초 보임 / 1초 숨김)
+  static bool colonVisibleAt(DateTime t) => t.second.isEven;
+
   /// 시작·끝 시간 2줄 글자 크기 (2줄이 박스 높이 64 안에 들어가게)
   static const double timeRangeFontSize = 14;
 
@@ -62,9 +65,11 @@ class DailyScheduleBox extends StatelessWidget {
       currentTime,
     );
 
-    // 리얼 현재시간 (HH:mm)
-    final String realTimeString =
-        "${currentTime.hour.toString().padLeft(2, '0')}:${currentTime.minute.toString().padLeft(2, '0')}";
+    // 리얼 현재시간 (HH:mm). v1.17.0 사용자 지시 "Daily 시계 ':' 깜빡이게": 초가 짝수면 보이고 홀수면 투명
+    // (글자 자리는 그대로라 숫자가 흔들리지 않는다). main이 1초마다 currentTime을 새로 넘긴다.
+    final String hh = currentTime.hour.toString().padLeft(2, '0');
+    final String mm = currentTime.minute.toString().padLeft(2, '0');
+    final bool colonOn = colonVisibleAt(currentTime);
 
     return Container(
       width: width,
@@ -100,8 +105,20 @@ class DailyScheduleBox extends StatelessWidget {
             alignment: Alignment.center,
             child: FittedBox(
               fit: BoxFit.scaleDown,
-              child: Text(
-                realTimeString,
+              child: Text.rich(
+                key: const ValueKey('dailyClock'),
+                TextSpan(
+                  children: [
+                    TextSpan(text: hh),
+                    TextSpan(
+                      text: ':',
+                      style: TextStyle(
+                        color: colonOn ? textColor : Colors.transparent,
+                      ),
+                    ),
+                    TextSpan(text: mm),
+                  ],
+                ),
                 style: TextStyle(
                   color: textColor,
                   fontSize: 20,
@@ -207,7 +224,9 @@ class DailyScheduleBox extends StatelessWidget {
                               child: Icon(
                                 Icons.close_rounded,
                                 size: 20,
-                                color: theme.textColor.withValues(alpha: 0.8 * text),
+                                color: theme.textColor.withValues(
+                                  alpha: 0.8 * text,
+                                ),
                               ),
                             ),
                           ),

@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'settings/transparency_slider.dart';
 import 'settings/focus_text_dialog.dart';
 import '../app_version.dart';
+import '../services/trip_background_settings.dart';
 
 class SettingsDialog extends StatefulWidget {
   final int initialMaxSeconds;
@@ -18,7 +19,7 @@ class SettingsDialog extends StatefulWidget {
   final double initialUiOpacity;
   final LogicalKeyboardKey? initialTargetKey;
   final bool initialFocusModeOn;
-  final String initialTripVideoPath;
+  final TripBackground initialTrip;
   
   final Function({
     int? newSeconds, 
@@ -30,7 +31,7 @@ class SettingsDialog extends StatefulWidget {
     double? newUiOpacity,
     LogicalKeyboardKey? newKey,
     bool? newFocusMode,
-    String? newTripPath,
+    TripBackground? newTrip,
   }) onApply;
 
   const SettingsDialog({
@@ -44,7 +45,7 @@ class SettingsDialog extends StatefulWidget {
     required this.initialUiOpacity,
     required this.initialTargetKey,
     this.initialFocusModeOn = false,
-    this.initialTripVideoPath = "",
+    this.initialTrip = TripBackground.none,
     required this.onApply,
   });
 
@@ -64,7 +65,7 @@ class _SettingsDialogState extends State<SettingsDialog> {
   late double _uiOpacity;
   LogicalKeyboardKey? _tempTargetKey;
   late bool _focusModeOn;
-  late String _tripVideoPath;
+  late TripBackground _trip;
   final FocusNode _keyFocusNode = FocusNode();
 
   @override
@@ -81,7 +82,7 @@ class _SettingsDialogState extends State<SettingsDialog> {
     _uiOpacity = widget.initialUiOpacity;
     _tempTargetKey = widget.initialTargetKey;
     _focusModeOn = widget.initialFocusModeOn;
-    _tripVideoPath = widget.initialTripVideoPath;
+    _trip = widget.initialTrip;
     _keyFocusNode.requestFocus();
   }
 
@@ -165,15 +166,18 @@ class _SettingsDialogState extends State<SettingsDialog> {
               ],
 
               // 2026-12-07: PC 배경과 같은 구조. 고른 영상은 Trip 모드 비행기 창문 안에서 재생된다
+              // v1.17.0: 폴더 = 폴더 안 영상 전부(이름순), 파일 = 고른 파일들(여러 개 가능)을 차례로 이어서 재생
               _buildSection("TripView 영상 (Trip 모드 창문 안)", [
-                ElevatedButton.icon(key: const ValueKey('tripBgButton'), onPressed: _pickTripFile, icon: const Icon(Icons.flight, size: 16), label: const Text("여행배경"), style: ElevatedButton.styleFrom(backgroundColor: Colors.blueGrey[700])),
+                ElevatedButton.icon(key: const ValueKey('tripBgButton'), onPressed: _pickTripFiles, icon: const Icon(Icons.flight, size: 16), label: const Text("파일"), style: ElevatedButton.styleFrom(backgroundColor: Colors.blueGrey[700])),
                 const SizedBox(width: 8),
-                if (_tripVideoPath.isNotEmpty) IconButton(icon: const Icon(Icons.delete_forever, color: Colors.redAccent, size: 20), onPressed: () => setState(() => _tripVideoPath = "")),
+                ElevatedButton.icon(key: const ValueKey('tripFolderButton'), onPressed: _pickTripFolder, icon: const Icon(Icons.folder_open, size: 16), label: const Text("폴더"), style: ElevatedButton.styleFrom(backgroundColor: Colors.blueGrey[700])),
+                const SizedBox(width: 8),
+                if (!_trip.isEmpty) IconButton(icon: const Icon(Icons.delete_forever, color: Colors.redAccent, size: 20), onPressed: () => setState(() => _trip = TripBackground.none)),
                 const Spacer(),
-                _reflectBtn("여행배경 반영", () => widget.onApply(newTripPath: _tripVideoPath)),
+                _reflectBtn("여행배경 반영", () => widget.onApply(newTrip: _trip)),
               ]),
-              if (_tripVideoPath.isNotEmpty)
-                Padding(padding: const EdgeInsets.only(top: 0, bottom: 15), child: Text("✈ ${p.basename(_tripVideoPath)}", style: const TextStyle(color: Colors.blueAccent, fontSize: 11))),
+              if (!_trip.isEmpty)
+                Padding(padding: const EdgeInsets.only(top: 0, bottom: 15), child: Text("✈ ${_trip.label}", key: const ValueKey('tripLabel'), style: const TextStyle(color: Colors.blueAccent, fontSize: 11))),
 
               _buildSection("카운터 단축키 설정", [
                 Expanded(child: GestureDetector(
@@ -252,8 +256,19 @@ class _SettingsDialogState extends State<SettingsDialog> {
     if (path != null && mounted) setState(() => _bgVideoPath = path);
   }
 
-  Future<void> _pickTripFile() async {
-    final path = await _pickMediaFile(['mp4', 'mov', 'avi', 'wmv', 'mkv']);
-    if (path != null && mounted) setState(() => _tripVideoPath = path);
+  // 여러 파일을 고를 수 있다. 영상이 커서 복사하지 않고 원래 경로를 그대로 쓴다(폴더도 같음).
+  Future<void> _pickTripFiles() async {
+    final result = await FilePicker.platform.pickFiles(
+      type: FileType.custom,
+      allowMultiple: true,
+      allowedExtensions: [for (final e in TripBackground.videoExtensions) e.substring(1)],
+    );
+    final paths = result?.files.map((f) => f.path).whereType<String>().toList() ?? const <String>[];
+    if (paths.isNotEmpty && mounted) setState(() => _trip = TripBackground(files: paths));
+  }
+
+  Future<void> _pickTripFolder() async {
+    final dir = await FilePicker.platform.getDirectoryPath(dialogTitle: '여행배경 영상 폴더');
+    if (dir != null && mounted) setState(() => _trip = TripBackground(folder: dir));
   }
 }

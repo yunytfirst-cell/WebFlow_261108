@@ -44,7 +44,7 @@ main.dart에서 trip은 `switch` 앞에서 `TripModeView`로 먼저 돌려준다
 - 비율 = 717/851. 폭은 TripModeView가 정한다(위 표).
 - 예전 Figma 디자인(v1.14.4): https://www.figma.com/design/0YExMqr0Zn4A9BzdV6QgMb. 지금은 쓰지 않는다.
 - **앱 배경 = 완전 검정 `BackgroundEngine.appBackgroundColor`(#000000), 모든 모드**(v1.14.4 사용자 선택). v1.14.2의 'Trip 배경 = 벽 색 #2B2620'은 없앴다. 버튼 색은 테마 색 그대로다.
-- 유리 안: 여행배경 영상 `BoxFit.cover`, **소리 없이 반복**. 영상이 없으면 하늘 그라데이션(`0xFFB9C6CC → 0xFFF0C6A0`).
+- 유리 안: 여행배경 영상 목록 `TripWindow(videoPaths:)`을 `BoxFit.cover`, **소리 없이 차례로 이어서**(v1.17.0): 1개면 `setLooping(true)`, 여러 개면 looping 끄고 `_onTick` 리스너가 끝(`isCompleted` 또는 멈춤+position≥duration)을 보면 `_index+1`(마지막이면 0)로 `_load()`. 없는·못 여는 파일은 건너뛰고 한 바퀴 돌면 멈춤(하늘). 늦게 끝난 예전 불러오기는 `_loadSerial`로 버린다. 목록이 바뀌면(`listEquals`) 0번부터, reloadToken은 지금 영상 위치부터, restartToken은 지금 영상 0초. 영상이 없으면 하늘 그라데이션(`0xFFB9C6CC → 0xFFF0C6A0`).
 - 수치는 모두 `TripWindow`의 이름 붙은 상수다.
 - **영상은 타이머를 따른다 (v1.14.10, Trip 창문 영상 + PC 배경 영상 모두)**: ▶(타이머 재생) = 영상 재생, ⏸·시간 끝 = 그 자리에서 멈춤, 앱을 막 켰을 때도 멈춘 첫 화면, **하단 리셋 = 영상도 0초로 + 멈춤**.
   - PC 배경: main.dart `initState`에서 `_isRunningNotifier.addListener(_syncBgVideoPlaying)`. `_updateBackground`는 `_isRunningNotifier.value`일 때만 play. `_resetTimer`가 `_videoPlayerController?.seekTo(Duration.zero)`.
@@ -54,10 +54,12 @@ main.dart에서 trip은 `switch` 앞에서 `TripModeView`로 먼저 돌려준다
 - 영상 재생기는 **TripWindow가 직접 만들고 dispose**한다. main.dart의 PC배경 재생기와는 따로 있고, Trip 모드가 아니면 재생하지 않는다(실행 속도). 경로가 바뀌면 `didUpdateWidget`에서 다시 불러온다.
 
 ## 설정 '여행배경' (settings_dialog.dart)
-- PC 배경 칸 바로 아래 `TripView 영상 (Trip 모드 창문 안)` 칸: `여행배경` 버튼(key `tripBgButton`, 비행기 아이콘) → 휴지통(경로 있을 때) → `여행배경 반영`. 아래에 `✈ 파일이름`.
-- 파일 선택은 PC배경과 같은 `_pickMediaFile(확장자)`를 쓴다. 고른 파일은 앱 폴더 `bg_media`에 복사한다. 여행배경은 영상만 고른다(mp4·mov·avi·wmv·mkv).
-- 반영하면 `onApply(newTripPath:)`가 호출되고, main.dart가 `_tripVideoPath`를 바꾼 뒤 `TripBackgroundSettings.save`로 저장한다.
-- 저장 파일: 문서 폴더 `FlowSettings/trip_background.json` `{"videoPath": "..."}`. 없거나 깨졌으면 빈 값이다. 앱이 시작될 때 load한다.
+- PC 배경 칸 바로 아래 `TripView 영상 (Trip 모드 창문 안)` 칸 (v1.17.0 사용자 지시 "폴더만 설정하면 폴더 안의 모든 동영상을 연속해서, 파일 선택이면 선택한 파일만 연속해서"): `파일` 버튼(key `tripBgButton`, 비행기 아이콘, **여러 개 선택**) → `폴더` 버튼(key `tripFolderButton`, `getDirectoryPath`) → 휴지통(설정 있을 때) → `여행배경 반영`. 아래에 `✈ ${label}`(key `tripLabel`: `폴더: 이름` / `a.mp4` / `a.mp4 외 N개`).
+- 값 = `TripBackground(folder, files)` (`lib/services/trip_background_settings.dart`). 폴더가 있으면 `playlist()` = 폴더 바로 안 영상(mp4·mov·avi·wmv·mkv, 대소문자 무시) **이름순**, 하위 폴더 제외, 부를 때마다 다시 읽음. 아니면 files를 고른 순서대로. 정할 것 기본값(사용자에게 알림): 이름순, 끝나면 처음으로, 하위 폴더 제외.
+- 영상이 커서 **복사하지 않고 원래 경로**를 쓴다(1.16.x까지 한 파일은 `bg_media`에 복사했음 — 그 경로는 그대로 읽힌다).
+- 반영하면 `onApply(newTrip:)` → main이 `_tripBackground`·`_tripPlaylist = newTrip.playlist()`를 바꾸고 `TripBackgroundSettings.save`. 앱 시작 때 load 후 같은 방식으로 목록을 만든다.
+- 저장 파일: 문서 폴더 `FlowSettings/trip_background.json` `{"folder": "...", "files": [...]}`. 예전 `{"videoPath": "..."}`는 파일 1개로 읽는다(쓰기는 새 형식만). 없거나 깨졌으면 빈 값.
+- 테스트(trip_mode_test): 저장·불러오기·예전 형식, 폴더 이름순·제외 규칙, 설정 버튼·label·반영 값, 없는 영상만 있으면 건너뛰다 하늘.
 - PC배경 경로(`_bgVideoPath`)는 지금도 저장하지 않는다(예전 그대로).
 - `onApply`에 이름 붙은 인자를 추가하면 **테스트의 onApply 클로저(focus_mode_test.dart 등)에도 같은 인자를 넣어야** 컴파일된다.
 

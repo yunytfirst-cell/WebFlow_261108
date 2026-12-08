@@ -162,7 +162,9 @@ class _MainAreaState extends State<MainArea> with WindowListener {
 
   String _bgVideoPath = "";
   // 2026-12-07 Trip 모드 창문 안 영상 (설정 '여행배경', 껐다 켜도 기억)
-  String _tripVideoPath = "";
+  // v1.17.0: 폴더(안의 영상 전부) 또는 고른 파일들을 연속 재생. _tripPlaylist = 지금 재생할 경로 목록
+  TripBackground _tripBackground = TripBackground.none;
+  List<String> _tripPlaylist = const [];
   // 2026-12-07 멀티 모니터: 다른 모니터로 옮기면 영상이 멈추므로 재생기를 새로 만든다.
   // 값이 바뀌면 TripWindow도 영상을 다시 연다.
   int _videoReloadToken = 0;
@@ -217,8 +219,13 @@ class _MainAreaState extends State<MainArea> with WindowListener {
     FocusModeSettings.load().then((on) {
       if (mounted) setState(() => _focusModeOn = on);
     });
-    TripBackgroundSettings.load().then((path) {
-      if (mounted) setState(() => _tripVideoPath = path);
+    TripBackgroundSettings.load().then((trip) {
+      if (mounted) {
+        setState(() {
+          _tripBackground = trip;
+          _tripPlaylist = trip.playlist();
+        });
+      }
     });
   }
 
@@ -484,7 +491,7 @@ class _MainAreaState extends State<MainArea> with WindowListener {
         initialUiOpacity: _uiOpacity,
         initialTargetKey: _targetKey,
         initialFocusModeOn: _focusModeOn,
-        initialTripVideoPath: _tripVideoPath,
+        initialTrip: _tripBackground,
         onApply:
             ({
               newSeconds,
@@ -496,7 +503,7 @@ class _MainAreaState extends State<MainArea> with WindowListener {
               newUiOpacity,
               newKey,
               newFocusMode,
-              newTripPath,
+              newTrip,
             }) {
               setState(() {
                 if (newSeconds != null) {
@@ -524,9 +531,10 @@ class _MainAreaState extends State<MainArea> with WindowListener {
                   _focusModeOn = newFocusMode;
                   FocusModeSettings.save(newFocusMode);
                 }
-                if (newTripPath != null) {
-                  _tripVideoPath = newTripPath;
-                  TripBackgroundSettings.save(newTripPath);
+                if (newTrip != null) {
+                  _tripBackground = newTrip;
+                  _tripPlaylist = newTrip.playlist();
+                  TripBackgroundSettings.save(newTrip);
                 }
                 _isRunningNotifier.value = wasRunning;
               });
@@ -596,6 +604,18 @@ class _MainAreaState extends State<MainArea> with WindowListener {
   static const double _mobileAspect = 9 / 16;
 
   /// 화면 가운데 모바일 영역 폭 = 높이 × 9/16, 창이 더 좁으면 창 폭.
+  // 왼쪽 컨트롤 아이콘 줄 왼쪽 위치: 줄 가운데 = 화면의 Daily 박스 왼쪽 끝 (v1.17.0)
+  double _controlColumnLeft(BoxConstraints constraints, Size screenSize) {
+    final double colW = ControlColumn.outerWidthFor(
+      ControlColumn.iconSizeFor(screenSize),
+    );
+    final double dailyLeft = TopBar.dailyLeftFor(
+      _mobileAreaWidth(constraints),
+      colW,
+    );
+    return (dailyLeft - colW / 2).clamp(0.0, double.infinity);
+  }
+
   double _mobileAreaWidth(BoxConstraints c) {
     final w = c.maxHeight * _mobileAspect;
     return w < c.maxWidth ? w : c.maxWidth;
@@ -801,9 +821,11 @@ class _MainAreaState extends State<MainArea> with WindowListener {
                               },
                             ),
                           ),
+                          // v1.17.0 사용자 지시 "좌측 열기닫기 아이콘 수직 중앙은 스케줄 끝단과 일치"
+                          // (선택: 버튼 세로선 = Daily 박스 왼쪽 끝). 높이는 그대로 아래.
                           Positioned(
                             top: 0,
-                            left: 0,
+                            left: _controlColumnLeft(constraints, screenSize),
                             bottom: 0,
                             child: ValueListenableBuilder<bool>(
                               valueListenable: _isRunningNotifier,
@@ -1029,7 +1051,7 @@ class _MainAreaState extends State<MainArea> with WindowListener {
             }
             if (_currentMode == DisplayMode.trip) {
               return TripModeView(
-                videoPath: _tripVideoPath,
+                videoPaths: _tripPlaylist,
                 reloadToken: _videoReloadToken,
                 playing: isRunning,
                 restartToken: _videoRestartToken,

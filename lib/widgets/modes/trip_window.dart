@@ -1,16 +1,18 @@
 import 'dart:io';
 import 'dart:math' as math;
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
 import 'package:video_player/video_player.dart';
 
 /// Trip 모드의 비행기 창문 (2026-12-07 사용자 첨부 사진 기준).
 /// 짙은 갈색 벽 → 밝은 회색 테두리 → 세로로 긴 둥근 창(위쪽 블라인드 손잡이).
-/// 창 안에는 설정 '여행배경' 영상을 소리 없이 반복 재생하고, 없으면 노을 하늘을 그린다.
+/// 창 안에는 설정 '여행배경' 영상들을 소리 없이 차례로 이어서 재생하고(끝나면 처음으로, 1개면 반복),
+/// 없으면 노을 하늘을 그린다.
 /// 영상 재생기는 이 위젯이 직접 만들고 정리한다(Trip 모드가 아니면 재생하지 않음).
 class TripWindow extends StatefulWidget {
-  final String videoPath;
+  /// 차례로 재생할 영상 경로 (v1.17.0 사용자 지시: 폴더 안 전부 / 고른 파일들 연속 재생)
+  final List<String> videoPaths;
   final double width;
-
 
   /// 값이 바뀌면 영상 재생기를 새로 만들고 보던 위치부터 잇는다
   /// (다른 모니터로 옮기면 video_player_win 영상이 멈추는 문제, MonitorTracker).
@@ -24,7 +26,7 @@ class TripWindow extends StatefulWidget {
 
   const TripWindow({
     super.key,
-    required this.videoPath,
+    required this.videoPaths,
     required this.width,
     this.reloadToken = 0,
     this.playing = true,
@@ -43,14 +45,16 @@ class TripWindow extends StatefulWidget {
   static const double imageWidth = 768, imageHeight = 916;
   static const double aspectRatio = imageWidth / imageHeight;
   // v1.16.13: 실제 유리 경계를 재서 103·581 → 107·578 (흰 테두리 반사광을 뚫지 않게)
-  static const double glassLeft = 107 * srcScale + padX, glassRight = 578 * srcScale + padX;
+  static const double glassLeft = 107 * srcScale + padX,
+      glassRight = 578 * srcScale + padX;
   // 영상을 자르는 윗선. PNG 구멍 윗선(110 → 117.6)보다 조금 위에서 자르고 블라인드는 PNG가 덮는다.
   static const double glassTop = 104 * srcScale + shiftY;
   static const double glassBottom = 766 * srcScale + shiftY;
-  static const double topRadius = 320 * srcScale, topCurveEndY = 290 * srcScale + shiftY;
-  static const double bottomRadius = 215 * srcScale, bottomCurveStartY = 551 * srcScale + shiftY;
+  static const double topRadius = 320 * srcScale,
+      topCurveEndY = 290 * srcScale + shiftY;
+  static const double bottomRadius = 215 * srcScale,
+      bottomCurveStartY = 551 * srcScale + shiftY;
   static const double glassGrow = 3; // 구멍을 바깥으로 넓힌 픽셀
-
 
   static const List<Color> skyColors = [
     Color(0xFFAFC0CA),
@@ -104,6 +108,18 @@ class TripWindow extends StatefulWidget {
 class _TripWindowState extends State<TripWindow> {
   VideoPlayerController? _controller;
 
+  /// 지금 재생 중인 영상 번호 (videoPaths 안)
+  int _index = 0;
+
+  /// 불러오기 순번: 늦게 끝난 예전 불러오기가 새 영상을 덮지 않게 한다
+  int _loadSerial = 0;
+
+  /// 다음 영상으로 넘어가는 중 (끝 알림이 여러 번 와도 한 번만 넘어감)
+  bool _advancing = false;
+
+  @visibleForTesting
+  int get currentIndex => _index;
+
   @override
   void initState() {
     super.initState();
@@ -113,7 +129,8 @@ class _TripWindowState extends State<TripWindow> {
   @override
   void didUpdateWidget(TripWindow oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.videoPath != widget.videoPath) {
+    if (!listEquals(oldWidget.videoPaths, widget.videoPaths)) {
+      _index = 0;
       _load();
     } else if (oldWidget.reloadToken != widget.reloadToken) {
       _load(resume: true);
@@ -126,36 +143,69 @@ class _TripWindowState extends State<TripWindow> {
     }
   }
 
-  Future<void> _load({bool resume = false}) async {
+  Future<void> _load({bool resume = false, int skipped = 0}) async {
+    final serial = ++_loadSerial;
     final old = _controller;
     final Duration? resumeAt = resume ? old?.value.position : null;
+    old?.removeListener(_onTick);
     _controller = null;
+    _advancing = false;
     if (mounted) setState(() {});
     await old?.dispose();
-    final path = widget.videoPath;
-    if (path.isEmpty || !TripWindow.isVideo(path)) return;
-    final file = File(path);
-    if (!await file.exists()) return;
-    final c = VideoPlayerController.file(file);
+    final paths = widget.videoPaths;
+    if (paths.isEmpty) return;
+    _index %= paths.length;
+    final path = paths[_index];
+    // 열 수 없는 파일은 건너뛴다 (목록을 한 바퀴 돌면 멈춤)
+    Future<void> skip() async {
+      if (skipped + 1 >= paths.length || serial != _loadSerial || !mounted)
+        return;
+      _index = (_index + 1) % paths.length;
+      await _load(skipped: skipped + 1);
+    }
+
+    if (!TripWindow.isVideo(path) || !await File(path).exists()) {
+      await skip();
+      return;
+    }
+    final c = VideoPlayerController.file(File(path));
     try {
       await c.initialize();
-      await c.setLooping(true);
+      // 1개면 반복, 여러 개면 끝날 때 다음 영상으로 (_onTick)
+      await c.setLooping(paths.length == 1);
       await c.setVolume(0.0);
       if (resumeAt != null) await c.seekTo(resumeAt);
-      if (!mounted || widget.videoPath != path) {
+      if (!mounted || serial != _loadSerial) {
         await c.dispose();
         return;
       }
+      c.addListener(_onTick);
       setState(() => _controller = c);
       if (widget.playing) await c.play();
     } catch (e) {
       debugPrint('여행배경 영상 로드 에러: $e');
       await c.dispose();
+      await skip();
+    }
+  }
+
+  /// 영상이 끝까지 가면 다음 영상(마지막이면 처음)을 연다.
+  void _onTick() {
+    final c = _controller;
+    if (c == null || _advancing || widget.videoPaths.length < 2) return;
+    final v = c.value;
+    if (!v.isInitialized || v.duration <= Duration.zero) return;
+    if (v.isCompleted || (!v.isPlaying && v.position >= v.duration)) {
+      _advancing = true;
+      _index = (_index + 1) % widget.videoPaths.length;
+      _load();
     }
   }
 
   @override
   void dispose() {
+    _loadSerial++;
+    _controller?.removeListener(_onTick);
     _controller?.dispose();
     super.dispose();
   }

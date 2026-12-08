@@ -34,7 +34,7 @@ void main() {
         body: SizedBox(
           width: 800,
           height: 500,
-          child: TripModeView(videoPath: '', onIncrement: () => count++),
+          child: TripModeView(videoPaths: const [], onIncrement: () => count++),
         ),
       ),
     ));
@@ -221,18 +221,43 @@ void main() {
     expect(alphaAt(l + 90, cy), 255); // 벽 안쪽 테두리 = 원래 색
   });
 
-  test('여행배경 경로는 저장되고 다시 불러온다, 없으면 빈 값', () async {
+  test('여행배경(폴더·파일들)은 저장되고 다시 불러온다, 없으면 빈 값, 예전 한 파일도 읽는다 (v1.17.0)', () async {
     final dir = await Directory.systemTemp.createTemp('trip_bg');
     TripBackgroundSettings.overrideDirectory = dir;
-    expect(await TripBackgroundSettings.load(), '');
-    await TripBackgroundSettings.save('C:/x/sky.mp4');
-    expect(await TripBackgroundSettings.load(), 'C:/x/sky.mp4');
+    expect((await TripBackgroundSettings.load()).isEmpty, isTrue);
+    const files = TripBackground(files: ['C:/x/b.mp4', 'C:/x/a.mp4']);
+    await TripBackgroundSettings.save(files);
+    expect(await TripBackgroundSettings.load(), files);
+    const folder = TripBackground(folder: 'C:/x/trip');
+    await TripBackgroundSettings.save(folder);
+    expect(await TripBackgroundSettings.load(), folder);
+    // 1.16.x 파일: {"videoPath": "..."} → 파일 1개
+    File('${dir.path}/${TripBackgroundSettings.folderName}/${TripBackgroundSettings.fileName}')
+        .writeAsStringSync('{"videoPath":"C:/x/sky.mp4"}');
+    expect(await TripBackgroundSettings.load(), const TripBackground(files: ['C:/x/sky.mp4']));
     TripBackgroundSettings.overrideDirectory = null;
     await dir.delete(recursive: true);
   });
 
-  testWidgets('설정에 여행배경 버튼과 반영 버튼이 있고 반영하면 경로를 넘긴다', (tester) async {
-    String? applied;
+  test('폴더면 폴더 안 영상 전부를 이름순(하위 폴더·영상 아닌 파일 제외), 파일이면 고른 순서 그대로 (v1.17.0)', () async {
+    final dir = await Directory.systemTemp.createTemp('trip_list');
+    for (final n in ['c.mp4', 'A.MOV', 'b.mkv', 'note.txt']) {
+      File('${dir.path}/$n').writeAsStringSync('x');
+    }
+    Directory('${dir.path}/sub').createSync();
+    File('${dir.path}/sub/d.mp4').writeAsStringSync('x');
+    final names = TripBackground(folder: dir.path)
+        .playlist()
+        .map((x) => x.split(Platform.pathSeparator).last.split('/').last)
+        .toList();
+    expect(names, ['A.MOV', 'b.mkv', 'c.mp4']);
+    expect(const TripBackground(files: ['z.mp4', 'a.mp4', 'n.txt']).playlist(), ['z.mp4', 'a.mp4']);
+    expect(TripBackground(folder: '${dir.path}/none').playlist(), isEmpty);
+    await dir.delete(recursive: true);
+  });
+
+  testWidgets('설정에 여행배경 파일·폴더 버튼과 반영 버튼이 있고 반영하면 목록을 넘긴다', (tester) async {
+    TripBackground? applied;
     await tester.pumpWidget(MaterialApp(
       home: Scaffold(
         body: SettingsDialog(
@@ -244,27 +269,28 @@ void main() {
           initialBgOpacity: 1.0,
           initialUiOpacity: 1.0,
           initialTargetKey: null,
-          initialTripVideoPath: 'C:/x/sky.mp4',
+          initialTrip: const TripBackground(files: ['C:/x/sky.mp4', 'C:/x/sea.mp4']),
           onApply: ({newSeconds, newMessage, newAlarm, newPath, newSpeed,
-              newBgOpacity, newUiOpacity, newKey, newFocusMode, newTripPath}) {
-            if (newTripPath != null) applied = newTripPath;
+              newBgOpacity, newUiOpacity, newKey, newFocusMode, newTrip}) {
+            if (newTrip != null) applied = newTrip;
           },
         ),
       ),
     ));
     expect(find.byKey(const ValueKey('tripBgButton')), findsOneWidget);
-    expect(find.text('✈ sky.mp4'), findsOneWidget);
+    expect(find.byKey(const ValueKey('tripFolderButton')), findsOneWidget);
+    expect(find.text('✈ sky.mp4 외 1개'), findsOneWidget);
     final reflect = find.text('여행배경 반영');
     await tester.ensureVisible(reflect);
     await tester.tap(reflect);
-    expect(applied, 'C:/x/sky.mp4');
+    expect(applied, const TripBackground(files: ['C:/x/sky.mp4', 'C:/x/sea.mp4']));
   });
 
   testWidgets('Trip 영상은 타이머를 따른다: playing·restartToken을 창문에 넘김 (v1.14.10)', (tester) async {
     Future<void> pump(bool playing, int restart) => tester.pumpWidget(MaterialApp(
           home: Scaffold(
             body: TripModeView(
-              videoPath: '',
+              videoPaths: const [],
               onIncrement: () {},
               playing: playing,
               restartToken: restart,
@@ -279,5 +305,19 @@ void main() {
     w = tester.widget<TripWindow>(find.byType(TripWindow));
     expect(w.playing, isTrue);
     expect(w.restartToken, 1);
+  });
+
+  testWidgets('없는 영상들만 있으면 하나씩 건너뛰다 멈추고 노을 하늘을 그린다 (v1.17.0)', (tester) async {
+    await tester.runAsync(() async {
+      await tester.pumpWidget(const MaterialApp(
+        home: Scaffold(
+          body: TripWindow(videoPaths: ['Z:/none/a.mp4', 'Z:/none/b.mp4', 'Z:/none/c.txt'], width: 300),
+        ),
+      ));
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+    });
+    await tester.pump();
+    expect(find.byType(DecoratedBox), findsWidgets);
+    expect(tester.takeException(), isNull);
   });
 }

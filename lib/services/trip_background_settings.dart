@@ -1,43 +1,128 @@
 import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/foundation.dart';
+import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
-/// Trip 모드 창문 안 영상(설정 '여행배경') 경로를 문서 폴더의
-/// FlowSettings/trip_background.json에 저장한다. 없거나 깨졌으면 빈 경로.
+/// Trip 모드 창문 안 영상 목록 (설정 '여행배경').
+/// v1.17.0 사용자 지시 "폴더만 설정하면 폴더 안의 모든 동영상을 연속해서, 파일 선택이면 선택한 파일만 연속해서".
+/// [folder]가 있으면 폴더 안 영상 전부(이름순, 하위 폴더 제외), 없으면 [files]를 고른 순서대로.
+/// 마지막 영상이 끝나면 처음으로 돌아간다(1개면 반복).
+@immutable
+class TripBackground {
+  final String folder;
+  final List<String> files;
+
+  const TripBackground({this.folder = '', this.files = const []});
+
+  static const TripBackground none = TripBackground();
+
+  /// 영상으로 보는 확장자 (TripWindow.videoExtensions와 같음)
+  static const List<String> videoExtensions = [
+    '.mp4',
+    '.mov',
+    '.avi',
+    '.wmv',
+    '.mkv',
+  ];
+
+  static bool isVideo(String path) =>
+      videoExtensions.contains(p.extension(path).toLowerCase());
+
+  bool get isEmpty => folder.isEmpty && files.isEmpty;
+
+  /// 지금 재생할 영상 경로 목록. 폴더는 부를 때마다 다시 읽는다(영상을 넣고 빼도 반영).
+  List<String> playlist() {
+    if (folder.isNotEmpty) {
+      try {
+        final dir = Directory(folder);
+        if (!dir.existsSync()) return const [];
+        final list =
+            dir
+                .listSync(followLinks: false)
+                .whereType<File>()
+                .map((f) => f.path)
+                .where(isVideo)
+                .toList()
+              ..sort(
+                (a, b) => p
+                    .basename(a)
+                    .toLowerCase()
+                    .compareTo(p.basename(b).toLowerCase()),
+              );
+        return list;
+      } catch (e) {
+        debugPrint('여행배경 폴더 읽기 에러: $e');
+        return const [];
+      }
+    }
+    return files.where(isVideo).toList();
+  }
+
+  /// 설정 창에 보일 한 줄
+  String get label {
+    if (folder.isNotEmpty) return '폴더: ${p.basename(folder)}';
+    if (files.isEmpty) return '';
+    final first = p.basename(files.first);
+    return files.length == 1 ? first : '$first 외 ${files.length - 1}개';
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      other is TripBackground &&
+      other.folder == folder &&
+      listEquals(other.files, files);
+
+  @override
+  int get hashCode => Object.hash(folder, Object.hashAll(files));
+}
+
+/// [TripBackground]를 문서 폴더의 FlowSettings/trip_background.json에 저장한다. 없거나 깨졌으면 빈 값.
+/// 예전(1.16.x 이하) 파일은 `videoPath` 한 개 → 파일 1개 선택으로 읽는다.
 class TripBackgroundSettings {
   static const String folderName = 'FlowSettings';
   static const String fileName = 'trip_background.json';
-  static const String pathKey = 'videoPath';
+  static const String pathKey = 'videoPath'; // 예전 한 파일 (읽기만)
+  static const String folderKey = 'folder';
+  static const String filesKey = 'files';
 
   /// 테스트에서 저장 위치를 바꿀 때 쓴다.
   static Directory? overrideDirectory;
 
   static Future<File> _file() async {
-    final base =
-        overrideDirectory ?? await getApplicationDocumentsDirectory();
+    final base = overrideDirectory ?? await getApplicationDocumentsDirectory();
     final dir = Directory('${base.path}/$folderName');
     if (!await dir.exists()) await dir.create(recursive: true);
     return File('${dir.path}/$fileName');
   }
 
-  static Future<String> load() async {
+  static Future<TripBackground> load() async {
     try {
       final file = await _file();
-      if (!await file.exists()) return '';
+      if (!await file.exists()) return TripBackground.none;
       final data = jsonDecode(await file.readAsString());
-      final path = data is Map ? data[pathKey] : null;
-      return path is String ? path : '';
+      if (data is! Map) return TripBackground.none;
+      final folder = data[folderKey];
+      final files = data[filesKey];
+      final legacy = data[pathKey];
+      return TripBackground(
+        folder: folder is String ? folder : '',
+        files: files is List
+            ? files.whereType<String>().toList()
+            : (legacy is String && legacy.isNotEmpty ? [legacy] : const []),
+      );
     } catch (e) {
       debugPrint('여행배경 설정 로드 에러: $e');
-      return '';
+      return TripBackground.none;
     }
   }
 
-  static Future<void> save(String path) async {
+  static Future<void> save(TripBackground value) async {
     try {
       final file = await _file();
-      await file.writeAsString(jsonEncode({pathKey: path}));
+      await file.writeAsString(
+        jsonEncode({folderKey: value.folder, filesKey: value.files}),
+      );
     } catch (e) {
       debugPrint('여행배경 설정 저장 에러: $e');
     }

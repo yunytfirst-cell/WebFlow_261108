@@ -9,6 +9,7 @@ import 'package:flow/widgets/daily_schedule_box.dart';
 import 'package:flow/widgets/goal_list_sidebar.dart';
 import 'package:flow/widgets/goal_title_display.dart';
 import 'package:flow/widgets/top_bar.dart';
+import 'package:flow/widgets/scaled_area.dart';
 import 'package:flow/widgets/top_bar_ticker.dart';
 import 'package:flow/widgets/finish_flag_icon.dart';
 import 'package:flutter/material.dart';
@@ -599,5 +600,123 @@ void main() {
     expect(tester.getTopRight(flag).dx,
         moreOrLessEquals(tester.getTopRight(ticker).dx, epsilon: 1));
     expect(tester.takeException(), isNull);
+  });
+
+  // v1.17.0 사용자 지시 "좌측 열기닫기 아이콘 수직 중앙은 스케줄 끝단과 일치" (선택: 버튼 세로선 = 박스 왼쪽 끝)
+  testWidgets('왼쪽 아이콘 줄 가운데 x = 화면의 Daily 박스 왼쪽 끝', (tester) async {
+    for (final screen in [const Size(800, 900), const Size(1600, 900), const Size(500, 700)]) {
+      tester.view.physicalSize = screen;
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final controller = ScrollController();
+      addTearDown(controller.dispose);
+      final theme = AppThemeData.getTheme(AppThemeMode.values.first);
+      final colW = ControlColumn.outerWidthFor(ControlColumn.iconSizeFor(screen));
+      final left = TopBar.dailyLeftFor(screen.width, colW);
+      final barMax = (screen.width - colW) / TopBar.displayScale;
+      // main.dart와 같은 배치: 표시부는 아이콘 줄 폭만큼 옆에서 2/3로 줄고, 아이콘 줄은 계산한 left에
+      await tester.pumpWidget(MaterialApp(
+        home: Scaffold(
+          body: Stack(children: [
+            Positioned.fill(
+              child: Column(children: [
+                Padding(
+                  padding: EdgeInsets.only(left: colW),
+                  child: ScaledArea(
+                    scale: TopBar.displayScale,
+                    unscaledHeight: TopBar.heightFor(barMax, screen.height, showDailyScheduleBox: true, showGoalBars: false),
+                    child: TopBar(
+                      selectedSubGoal: '',
+                      sidebarGoals: const [],
+                      scrollController: controller,
+                      maxWidth: barMax,
+                      maxHeight: screen.height,
+                      onClose: () {},
+                      theme: theme,
+                      currentTime: DateTime(2026, 12, 8, 9),
+                      showGoalBars: false,
+                      showDailyScheduleBox: true,
+                    ),
+                  ),
+                ),
+              ]),
+            ),
+            Positioned(
+              top: 0,
+              left: left - colW / 2,
+              bottom: 0,
+              child: ControlColumn(
+                iconSize: ControlColumn.iconSizeFor(screen),
+                onToggleDisplayMode: () {},
+                currentModeName: 'trip',
+                theme: theme,
+              ),
+            ),
+          ]),
+        ),
+      ));
+      final boxLeft = tester.getRect(find.byType(DailyScheduleBox)).left;
+      final toggleX = tester.getCenter(find.byTooltip('컨트롤 접기')).dx;
+      expect(left, moreOrLessEquals(boxLeft, epsilon: 0.5), reason: '$screen');
+      expect(toggleX, moreOrLessEquals(boxLeft, epsilon: 0.5), reason: '$screen');
+      expect(tester.takeException(), isNull);
+    }
+  });
+
+  // v1.17.0 사용자 지시 "Daily 시계 ':' 깜빡이게": 짝수 초 보임, 홀수 초 투명 (숫자 자리는 그대로)
+  testWidgets('Daily 시계 콜론은 1초마다 깜빡인다', (tester) async {
+    final theme = AppThemeData.getTheme(AppThemeMode.values.first);
+    Future<Color?> colonAt(int second) async {
+      await tester.pumpWidget(MaterialApp(
+        home: Scaffold(
+          body: DailyScheduleBox(
+            schedule24h: List.filled(27, ''),
+            currentTime: DateTime(2026, 12, 8, 9, 5, second),
+            theme: theme,
+            onClose: () {},
+            width: 600,
+          ),
+        ),
+      ));
+      final rich = tester.widget<Text>(find.byKey(const ValueKey('dailyClock')));
+      final spans = (rich.textSpan! as TextSpan).children!.cast<TextSpan>();
+      expect(spans.map((x) => x.text).join(), '09:05');
+      return spans[1].style?.color;
+    }
+
+    expect(await colonAt(10), isNot(Colors.transparent));
+    expect(await colonAt(11), Colors.transparent);
+    expect(DailyScheduleBox.colonVisibleAt(DateTime(2026, 1, 1, 0, 0, 2)), isTrue);
+  });
+
+  // v1.17.0 사용자 지적 "테마를 고를 때 다크를 제외하고 하단 플레이 버튼 아이콘이 사라진다"
+  testWidgets('재생 중(흐림) 재생 아이콘은 어느 테마에서도 밝은 색', (tester) async {
+    for (final mode in AppThemeMode.values) {
+      final theme = AppThemeData.getTheme(mode);
+      Future<Color?> iconColor(double opacity) async {
+        await tester.pumpWidget(MaterialApp(
+          home: Scaffold(
+            body: SetGroup(
+              isRunning: true,
+              onToggle: () {},
+              onReset: () {},
+              isAlarmOn: true,
+              onToggleSound: () {},
+              theme: theme,
+              screenMaxHeight: 900,
+              screenMaxWidth: 800,
+              controlOpacity: opacity,
+            ),
+          ),
+        ));
+        return tester
+            .widget<Icon>(find.descendant(of: find.byType(WaterFillButton), matching: find.byIcon(Icons.pause_circle)))
+            .color;
+      }
+
+      expect((await iconColor(DimWhenPlaying.dimOpacity))!.computeLuminance(), greaterThan(0.8), reason: theme.name);
+      expect(await iconColor(1.0), theme.textColor, reason: theme.name); // 밝을 때는 테마 글자색 그대로
+    }
   });
 }

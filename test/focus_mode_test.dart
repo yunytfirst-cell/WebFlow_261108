@@ -154,7 +154,7 @@ void main() {
             initialUiOpacity: 1.0,
             initialTargetKey: null,
             onApply: ({newSeconds, newMessage, newAlarm, newPath, newSpeed,
-                newBgOpacity, newUiOpacity, newKey, newFocusMode, newTripPath}) {
+                newBgOpacity, newUiOpacity, newKey, newFocusMode, newTrip}) {
               if (newFocusMode != null) applied = newFocusMode;
             },
           ),
