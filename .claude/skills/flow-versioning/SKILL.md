@@ -40,7 +40,7 @@ description: Flow 앱 버전 번호(pubspec version, lib/app_version.dart), CHAN
 - **`**…**` 줄은 수정금지**(머리말·칸 이름·구분선): 형식·글자를 바꾸지 않는다.
 - "버전관리 txt 수정사항 해라" → [수정사항] 항목을 계획·확인 후 처리 → 끝나면 그 항목을 글자 그대로 맨 아래 [수정진행완료]로 옮기고 줄 끝에 `→ 완료 vX.Y.Z_날짜`, [최근 수정사항] 맨 위에 새 버전.
 - 고치기 전 Read. 메모장이 열려 있으면(`Get-Process notepad`) 제목이 `*버전관리.txt`(저장 안 된 글)인지 보고, 그렇다면 파일을 고치지 말고 사용자가 저장한 뒤 다시 읽어 합친다. 끝나면 "메모장을 닫았다 다시 여세요"라고 알린다(열린 메모장이 저장하면 덮어씀). 메모장은 Claude가 닫지 않는다.
-- 앱의 버전 표시를 누르면 `VersionNotes.open()`(`lib/services/version_notes.dart`, 경로 고정 `C:\AppProject.Project.FlowWork_260201low\버전관리.txt` — 설치본은 문서\FlowApp에서 실행되어 프로젝트 폴더를 모름, 사용자 선택) → `explorer /select,경로` → `notepad 경로`.
+- 앱의 버전 표시를 누르면 `VersionNotes.open()`(`lib/services/version_notes.dart`, 경로 고정 `C:\AppProject\02.Project\01.FlowWork_260201\flow\버전관리.txt` — 설치본은 문서\FlowApp에서 실행되어 프로젝트 폴더를 모름, 사용자 선택) → `explorer /select,경로` → `notepad 경로`.
 
 `test/app_version_test.dart`가 (1)=(2), CHANGELOG 맨 위=현재 버전, 맨 위 날짜=appDate, 버전관리.txt 맨 위 최근 수정사항=`appVersionDateLabel`·칸 순서를 검사한다. 하나만 고치면 `flutter test`가 실패한다.
 - **버전을 올린 뒤 반드시 `flutter test` 전체를 다시 돌리고 커밋한다** (2026-11-28 실수: v1.7.6에서 `appVersion`만 바꾸고 `appBuild`를 그대로 둔 채, 올리기 전에 돌린 테스트 결과만 보고 태그까지 push → 다음 요청에서 발견, 태그를 옮기지 않고 1.7.7로 바로잡음). `appVersion`과 `appBuild` 두 줄을 같이 고친다.

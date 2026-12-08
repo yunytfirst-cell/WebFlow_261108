@@ -656,6 +656,23 @@ class _MainAreaState extends State<MainArea> with WindowListener {
     return (right - s / 2).clamp(0.0, areaW - s);
   }
 
+  // 버전 표시 최대 폭 = 하단 버튼 줄(가운데) 오른쪽 끝 ~ 전체 화면 버튼 사이 (양쪽 간격 versionLabelGap)
+  double _versionLabelMaxWidth(BoxConstraints constraints, Size screenSize) {
+    final double groupRight =
+        _mobileAreaWidth(constraints) / 2 +
+        SetGroup.visibleWidthFor(
+              constraints.maxWidth,
+              constraints.maxHeight,
+              _currentMode == DisplayMode.trip ? SetGroup.tripPlayScale : 1.0,
+            ) /
+            2;
+    final double space =
+        _fullScreenButtonLeft(constraints, screenSize) -
+        groupRight -
+        versionLabelGap * 2;
+    return space.clamp(0.0, double.infinity);
+  }
+
   double _mobileAreaWidth(BoxConstraints c) {
     final w = c.maxHeight * _mobileAspect;
     return w < c.maxWidth ? w : c.maxWidth;
@@ -953,6 +970,10 @@ class _MainAreaState extends State<MainArea> with WindowListener {
                                         ControlColumn.iconSizeFor(screenSize),
                                       ),
                                       onPressed: VersionNotes.open,
+                                      maxWidth: _versionLabelMaxWidth(
+                                        constraints,
+                                        screenSize,
+                                      ),
                                     ),
                                     const SizedBox(width: versionLabelGap),
                                     FullScreenButton(

@@ -80,6 +80,20 @@ class SetGroup extends StatelessWidget {
     return h < playSize ? playSize : h;
   }
 
+  /// 보조 버튼 지름 = 버튼 크기 × 이 비율, 버튼 사이 간격
+  static const double subButtonRatio = 0.8;
+  static const double buttonGap = 30 * sizeScale;
+
+  /// 리셋~소리 버튼 바깥 끝까지 보이는 폭 (v1.17.2: 오른쪽 아래 버전 표시가 겹치지 않게 main이 쓴다)
+  static double visibleWidthFor(
+    double screenMaxWidth,
+    double screenMaxHeight,
+    double playScale,
+  ) {
+    final double b = buttonSizeFor(screenMaxWidth, screenMaxHeight);
+    return b * subButtonRatio * 2 + b * playScale + buttonGap * 2;
+  }
+
   @override
   Widget build(BuildContext context) {
     final double buttonSize = buttonSizeFor(screenMaxWidth, screenMaxHeight);
@@ -105,14 +119,14 @@ class SetGroup extends StatelessWidget {
                 ClayButton(
                   icon: Icons.replay_circle_filled,
                   baseColor: theme.backgroundColor.withAlpha(90),
-                  size: buttonSize * 0.8, // 보조 버튼
+                  size: buttonSize * subButtonRatio, // 보조 버튼
                   isCircle: true,
                   onPressed: onReset,
                   tooltip: "초기화",
                   textColor: theme.textColor,
                 ),
               ),
-              const SizedBox(width: 30 * sizeScale),
+              const SizedBox(width: buttonGap),
               WaterFillButton(
                 progress: progress,
                 isRunning: isRunning,
@@ -125,7 +139,7 @@ class SetGroup extends StatelessWidget {
                 tooltip: isRunning ? "일시정지" : "시작",
                 controlOpacity: controlOpacity,
               ),
-              const SizedBox(width: 30 * sizeScale),
+              const SizedBox(width: buttonGap),
               DimWhenPlaying.fade(
                 controlOpacity,
                 ClayButton(
@@ -133,7 +147,7 @@ class SetGroup extends StatelessWidget {
                   baseColor: isAlarmOn
                       ? theme.primaryColor.withAlpha(90)
                       : theme.backgroundColor.withAlpha(90),
-                  size: buttonSize * 0.8, // 보조 버튼
+                  size: buttonSize * subButtonRatio, // 보조 버튼
                   isCircle: true,
                   onPressed: onToggleSound,
                   tooltip: "사운드 토글",

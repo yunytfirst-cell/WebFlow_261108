@@ -9,11 +9,15 @@ class VersionLabelButton extends StatelessWidget {
   final double fontSize;
   final VoidCallback onPressed;
 
+  /// 이 폭을 넘으면 글자를 줄인다 (하단 소리 버튼과 겹치지 않게, v1.17.2 캡처에서 발견)
+  final double maxWidth;
+
   const VersionLabelButton({
     super.key,
     required this.playing,
     required this.fontSize,
     required this.onPressed,
+    this.maxWidth = double.infinity,
   });
 
   /// 글자색: 앱 바탕은 테마와 상관없이 검정이라(v1.14.4) 밝은 회색으로 고정 (다크 테마 보조 글자색)
@@ -35,14 +39,20 @@ class VersionLabelButton extends StatelessWidget {
           key: const ValueKey('versionLabel'),
           onTap: onPressed,
           borderRadius: BorderRadius.circular(6),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-            child: Text(
-              appVersionDateLabel,
-              style: TextStyle(
-                color: textColor,
-                fontSize: fontSize,
-                fontFeatures: const [FontFeature.tabularFigures()],
+          child: ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: maxWidth),
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                child: Text(
+                  appVersionDateLabel,
+                  style: TextStyle(
+                    color: textColor,
+                    fontSize: fontSize,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
+                ),
               ),
             ),
           ),
