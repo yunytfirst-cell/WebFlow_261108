@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:io';
 
 import 'package:flow/services/trip_background_settings.dart';
@@ -5,6 +6,7 @@ import 'package:flow/trip_url/glass_dock.dart';
 import 'package:flow/trip_url/trip_url_scripts.dart';
 import 'package:flow/widgets/settings_dialog.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// Trip URL 모드 (v1.18.0, 2026-12-09 사용자 지시 "설정에 영상 URL·파일 모드 2개, 선택해서 사용,
@@ -114,13 +116,15 @@ void main() {
     expect(find.text('✈ sky.mp4'), findsOneWidget);
   });
 
-  testWidgets('유리 버튼 묶음: 접히면 AD만, 펼치면 + · − · 소리', (t) async {
+  testWidgets('유리 버튼 묶음: 접히면 AD만, 펼치면 원호를 따라 위→아래 AD · 칸들, 캡슐 밖은 누름 통과', (t) async {
     var open = false;
     await t.pumpWidget(MaterialApp(
       home: StatefulBuilder(
         builder: (c, set) => Center(
           child: GlassDock(
             size: 24,
+            area: _dockArea,
+            arc: _dockArc,
             expanded: open,
             anchor: GlassDockItem(
               key: const ValueKey('ad'),
@@ -140,6 +144,18 @@ void main() {
     await t.tap(find.byKey(const ValueKey('ad')));
     await t.pumpAndSettle();
     expect(find.byKey(const ValueKey('in')), findsOneWidget);
+    // 펼침 자리(반지름 160, 36°)로 옮겨 원호를 따라 위→아래: AD → in → out (y가 커지고 x는 작아짐)
+    final ad = t.getCenter(find.byKey(const ValueKey('ad')));
+    final inC = t.getCenter(find.byKey(const ValueKey('in')));
+    final outC = t.getCenter(find.byKey(const ValueKey('out')));
+    expect(ad.dy < inC.dy && inC.dy < outC.dy, isTrue);
+    expect(ad.dx > inC.dx && inC.dx > outC.dx, isTrue);
+    final origin = t.getTopLeft(find.byType(GlassDock));
+    expect((inC - origin - _dockArc.center).distance, closeTo(160, 0.5));
+    // 캡슐 밖(영역 왼쪽 위)은 누름을 받지 않는다 — 뒤의 액자가 받음
+    final hit = HitTestResult();
+    t.binding.hitTestInView(hit, origin + const Offset(5, 5), t.view.viewId);
+    expect(hit.path.any((e) => e.target is RenderMouseRegion), isFalse);
     await t.tap(find.byKey(const ValueKey('ad')));
     await t.pumpAndSettle();
     expect(find.byKey(const ValueKey('in')), findsNothing);
@@ -151,6 +167,8 @@ void main() {
         home: Center(
           child: GlassDock(
             size: 24,
+            area: _dockArea,
+            arc: _dockArc,
             expanded: false,
             anchor: GlassDockItem(key: const ValueKey('ad'), tooltip: 'ad', icon: const Text('AD'), bright: adBright),
             items: const [GlassDockItem(key: ValueKey('in'), tooltip: 'in', icon: Icon(Icons.add))],
@@ -165,3 +183,12 @@ void main() {
     expect(await opacity(true), 1.0);
   });
 }
+
+const _dockArea = Size(300, 300);
+const _dockArc = DockArc(
+  center: Offset(80, 80),
+  closedRadius: 120,
+  closedAngle: 40 * math.pi / 180,
+  openRadius: 160,
+  openAngle: 36 * math.pi / 180,
+);

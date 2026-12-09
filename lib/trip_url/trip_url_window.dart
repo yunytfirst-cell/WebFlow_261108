@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
 import 'package:webview_windows/webview_windows.dart';
@@ -25,11 +26,16 @@ class TripUrlWindow extends StatefulWidget {
     this.playing = true,
   });
 
-  /// 유리 버튼 묶음 자리 (액자 그림 대비, v1.18.2 사용자 지시 "액자의 타원 부분에 아이콘", 선택 "오른쪽 테두리 홈 가운데, 곡선 따라").
-  /// 액자 PNG를 재 보니 오른쪽 테두리(유리 끝 0.83 ~ 바깥 밝은 줄 0.92)의 가운데가 높이 0.50~0.70에서 0.88~0.87이고,
-  /// 0.70 아래로는 둥글게 안으로 들어간다(0.80에서 0.83). → AD 가운데를 곧은 구간 끝(높이 [dockAnchorYRatio])에 두고
-  /// 위로 펼쳐지는 캡슐도 홈(가장 어두운 곳, 0.50~0.70에서 0.91~0.90) 가운데([dockCenterXRatio])를 지나게 한다 — 0.876(고리 가운데)은 유리 끝을 덮었다. (예전 bottom 0.12는 AD가 곡선 밖으로 나갔다)
-  static const double dockCenterXRatio = 0.90, dockAnchorYRatio = 0.70;
+  /// 유리 버튼 묶음 원호 (v1.18.3 사용자 시안 ②, 모두 액자 폭 대비). 사용자 화면 캡처(액자 376px)에서 잰 값:
+  /// 액자 오른쪽 아래 곡선 홈의 원 중심 (0.529, 0.771)·반지름 0.388([dockClosedRadius]) —
+  /// 접힌 AD는 화살표 1이 가리킨 40°. 펼친 바는 사용자가 빨갛게 표시한 액자 바깥 오른쪽 아래
+  /// (반지름 0.515, 36°)로 옮겨 가며 원호를 따라 위·아래로 펼쳐진다.
+  static const double dockArcCenterX = 0.529, dockArcCenterY = 0.771;
+  static const double dockClosedRadius = 0.388, dockClosedDegrees = 40;
+  static const double dockOpenRadius = 0.515, dockOpenDegrees = 36;
+
+  /// 펼친 바가 액자 밖으로 나가도 눌리게 그리는 영역 (액자 크기 대비, 위층 OverlayPortal)
+  static const double dockAreaScale = 1.3;
 
   /// 상태 확인 간격 (AD 표시·다음 주소로 넘기기)
   static const Duration probeInterval = Duration(seconds: 1);
@@ -49,6 +55,8 @@ class _TripUrlWindowState extends State<TripUrlWindow> {
   bool _sound = false;
   bool _adShowing = false;
   bool _dockOpen = false;
+  final _dockLink = LayerLink();
+  final _dockPortal = OverlayPortalController()..show();
   bool _advancing = false;
 
   @override
@@ -149,9 +157,21 @@ class _TripUrlWindowState extends State<TripUrlWindow> {
     await _run(TripUrlScripts.soundScript(_sound));
   }
 
-  Widget _dock(double size) {
+  Widget _dock(double size, double w, double h) {
+    const deg = math.pi / 180;
     return GlassDock(
       size: size,
+      area: Size(w, h) * TripUrlWindow.dockAreaScale,
+      arc: DockArc(
+        center: Offset(
+          w * TripUrlWindow.dockArcCenterX,
+          w * TripUrlWindow.dockArcCenterY,
+        ),
+        closedRadius: w * TripUrlWindow.dockClosedRadius,
+        closedAngle: TripUrlWindow.dockClosedDegrees * deg,
+        openRadius: w * TripUrlWindow.dockOpenRadius,
+        openAngle: TripUrlWindow.dockOpenDegrees * deg,
+      ),
       expanded: _dockOpen,
       anchor: GlassDockItem(
         key: const ValueKey('tripUrlAd'),
@@ -164,14 +184,14 @@ class _TripUrlWindowState extends State<TripUrlWindow> {
             : () => setState(() => _dockOpen = !_dockOpen),
         icon: const Text('AD'),
       ),
+      // 위→아래 AD · 소리 · − · + (시안 ②)
       items: [
         GlassDockItem(
-          key: const ValueKey('tripUrlZoomIn'),
-          tooltip: '확대 ${(_zoom * 100).round()}%',
-          onTap: _zoom >= TripUrlScripts.maxZoom
-              ? null
-              : () => _setZoom(TripUrlScripts.nextZoom(_zoom, true)),
-          icon: const Icon(Icons.add),
+          key: const ValueKey('tripUrlSound'),
+          tooltip: _sound ? '소리 끄기' : '소리 켜기',
+          bright: _sound,
+          onTap: _toggleSound,
+          icon: Icon(_sound ? Icons.volume_up : Icons.volume_off),
         ),
         GlassDockItem(
           key: const ValueKey('tripUrlZoomOut'),
@@ -182,11 +202,12 @@ class _TripUrlWindowState extends State<TripUrlWindow> {
           icon: const Icon(Icons.remove),
         ),
         GlassDockItem(
-          key: const ValueKey('tripUrlSound'),
-          tooltip: _sound ? '소리 끄기' : '소리 켜기',
-          bright: _sound,
-          onTap: _toggleSound,
-          icon: Icon(_sound ? Icons.volume_up : Icons.volume_off),
+          key: const ValueKey('tripUrlZoomIn'),
+          tooltip: '확대 ${(_zoom * 100).round()}%',
+          onTap: _zoom >= TripUrlScripts.maxZoom
+              ? null
+              : () => _setZoom(TripUrlScripts.nextZoom(_zoom, true)),
+          icon: const Icon(Icons.add),
         ),
       ],
     );
@@ -223,11 +244,21 @@ class _TripUrlWindowState extends State<TripUrlWindow> {
           ),
           // 2. 액자 (유리 부분은 투명). 그림이 영역 전체라 누르면 Trip 모드 카운트가 오른다
           Image.asset(TripWindow.frameAsset, fit: BoxFit.fill),
-          // 3. 오른쪽 아래 테두리 위 유리 버튼 묶음 (부모 영역 안에 둔다 — 밖이면 눌리지 않음)
-          Positioned(
-            left: w * TripUrlWindow.dockCenterXRatio - btn / 2,
-            bottom: h * (1 - TripUrlWindow.dockAnchorYRatio) - btn / 2,
-            child: _dock(btn),
+          // 3. 오른쪽 아래 곡선 홈의 유리 버튼 묶음 — 펼치면 액자 밖으로 나가므로 위층(OverlayPortal)에
+          //    그리고 액자 자리에 붙여 둔다(부모 영역 밖 위젯은 눌리지 않음)
+          CompositedTransformTarget(
+            link: _dockLink,
+            child: OverlayPortal(
+              controller: _dockPortal,
+              overlayChildBuilder: (context) => Align(
+                alignment: Alignment.topLeft,
+                child: CompositedTransformFollower(
+                  link: _dockLink,
+                  showWhenUnlinked: false,
+                  child: _dock(btn, w, h),
+                ),
+              ),
+            ),
           ),
         ],
       ),

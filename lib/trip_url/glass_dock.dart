@@ -2,24 +2,49 @@ import 'dart:math' as math;
 import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 
-/// Trip URL 모드 액자 오른쪽 아래 유리 버튼 묶음 (시험 앱 trip_url_test와 같은 파일, 2026-12-09 사용자 지시).
-/// 접혀 있으면 [anchor](AD) 유리 원 1개. 누르면 **AD 원이 위로 늘어나 AD까지 감싼 캡슐 하나**가 되고
-/// (v1.18.1 사용자 그림 "펼칠 때 테두리 타원형"), [items]가 위에 나타난다. 다시 누르면 접힌다.
-/// 움직임(사용자 참고 영상 화면녹화_20261209_115210.mp4를 초당 15장으로 본 것)을 세로로 옮김. t(0→1):
-///  ① 0~[growEnd]: 캡슐이 위로 늘어남 — easeOutBack이라 살짝 더 길어졌다 돌아온다
-///  ② [blobStart]~[splitEnd]: AD 자리에서 흰 덩어리가 위로 늘어나며 물방울처럼 잘록해지다 칸마다 끊어져 나뉜다
+/// 유리 버튼이 놓이는 원호 (v1.18.3 사용자 시안 ② "액자 오른쪽 아래 홈(타원)을 따라 위·아래로 펼침").
+/// 각도는 라디안, 화면 좌표(y 아래로)라 각도가 커질수록 아래·왼쪽으로 간다.
+class DockArc {
+  /// 원 중심 (GlassDock 영역 안 좌표)
+  final Offset center;
+
+  /// 접힘: AD 한 개 자리
+  final double closedRadius, closedAngle;
+
+  /// 펼침: 바 가운데 자리
+  final double openRadius, openAngle;
+  const DockArc({
+    required this.center,
+    required this.closedRadius,
+    required this.closedAngle,
+    required this.openRadius,
+    required this.openAngle,
+  });
+
+  Offset point(double radius, double angle) =>
+      center + Offset(math.cos(angle), math.sin(angle)) * radius;
+}
+
+/// Trip URL 모드 액자 오른쪽 아래 유리 버튼 묶음 (2026-12-09 사용자 지시).
+/// 접혀 있으면 [anchor](AD) 유리 원 1개가 [DockArc]의 접힘 자리에 있다. 누르면 **원호를 따라 휜 캡슐 하나**가
+/// 위·아래로 늘어나며 펼침 자리로 옮겨 가고, 위→아래 AD · [items] 순서로 놓인다. 다시 누르면 거꾸로 접힌다.
+/// 움직임(사용자 참고 영상 화면녹화_20261209_115210.mp4를 초당 15장으로 본 것)을 원호 위로 옮김. t(0→1):
+///  ① 0~[growEnd]: 캡슐이 위·아래로 늘어나며 펼침 자리로 이동 — 길이는 easeOutBack이라 살짝 더 길어졌다 돌아온다
+///  ② [blobStart]~[splitEnd]: 가운데에서 흰 덩어리가 원호를 따라 퍼지며 물방울처럼 잘록해지다 칸마다 끊어진다
 ///     (흰 원들을 흐린 뒤 알파를 세게 자르는 'gooey' 필터 — 가까우면 붙고 멀어지면 끊어진다)
 ///  ③ [iconStart]~1: 흰 원이 줄며 아이콘이 나타난다
-/// 접기는 같은 구간을 거꾸로(아이콘 → 흰 원 → 합쳐지며 AD로 들어감 → 캡슐 줄어듦).
 /// 밝기(v1.18.1 사용자 지시 "AD 버튼 지금보다 70% 어둡게, 마우스 올리면 밝게"): 평소 [dimOpacity],
-/// 마우스를 올리면 1. 광고 중([GlassDockItem.bright] anchor)은 상태 표시라 늘 밝다.
+/// 캡슐 위에 마우스를 올리면 1. 광고 중([GlassDockItem.bright] anchor)은 상태 표시라 늘 밝다.
+/// 영역([area]) 전체를 차지하지만 캡슐 밖은 누름·마우스를 받지 않는다(뒤의 액자가 받음).
 class GlassDock extends StatefulWidget {
   final double size;
   final bool expanded;
   final GlassDockItem anchor;
 
-  /// 위→아래 순서 (맨 아래가 anchor 바로 위)
+  /// 위→아래 순서 (anchor 바로 아래부터)
   final List<GlassDockItem> items;
+  final Size area;
+  final DockArc arc;
 
   const GlassDock({
     super.key,
@@ -27,6 +52,8 @@ class GlassDock extends StatefulWidget {
     required this.expanded,
     required this.anchor,
     required this.items,
+    required this.area,
+    required this.arc,
   });
 
   /// 아이콘·글자 크기 (지름 대비)
@@ -61,6 +88,9 @@ class GlassDock extends StatefulWidget {
       brightColor = Color(0xFFFF9800);
   static const double blurSigma = 6;
 
+  /// 반사광: 캡슐 안쪽(원 중심 쪽) 가장자리에서 띄운 거리·굵기 (지름 대비)
+  static const double shineInsetRatio = 0.22, shineWidthRatio = 0.12;
+
   /// Flow ControlColumn.iconSizeFor(접기·펴기 버튼)와 같은 식 (창 크기 → 버튼 지름)
   static double sizeFor(Size screen) {
     const double displayScale = 2 / 3;
@@ -69,10 +99,6 @@ class GlassDock extends StatefulWidget {
     final double ref = width < height ? width : height;
     return ref * 0.28 * (2 / 3) * displayScale;
   }
-
-  /// 다 펼친 캡슐 높이 (anchor + 칸 [count]개)
-  static double fullHeight(double size, int count) =>
-      size + count * size * (1 + innerGapRatio);
 
   @override
   State<GlassDock> createState() => _GlassDockState();
@@ -166,183 +192,207 @@ class _GlassDockState extends State<GlassDock>
     );
   }
 
-  /// 유리 캡슐
-  Widget _glass({required double w, required double h, required Widget child}) {
-    final radius = BorderRadius.circular(w / 2);
-    return SizedBox(
-      width: w,
-      height: h,
-      child: ClipRRect(
-        borderRadius: radius,
-        child: BackdropFilter(
-          filter: ui.ImageFilter.blur(
-            sigmaX: GlassDock.blurSigma,
-            sigmaY: GlassDock.blurSigma,
-          ),
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              borderRadius: radius,
-              border: Border.all(color: GlassDock.rim, width: 1),
-              gradient: const LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                colors: [GlassDock.glassTop, GlassDock.glassBottom],
-              ),
-            ),
-            child: Stack(
-              clipBehavior: Clip.hardEdge,
-              children: [
-                // 유리 윗부분 반사광
-                Positioned(
-                  left: w * 0.2,
-                  right: w * 0.2,
-                  top: 1,
-                  height: w * 0.32,
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(w),
-                      gradient: const LinearGradient(
-                        begin: Alignment.topCenter,
-                        end: Alignment.bottomCenter,
-                        colors: [GlassDock.shine, Color(0x00FFFFFF)],
-                      ),
-                    ),
-                  ),
-                ),
-                child,
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final s = widget.size;
     final n = widget.items.length;
+    final arc = widget.arc;
     final step = s * (1 + GlassDock.innerGapRatio);
-    final full = GlassDock.fullHeight(s, n);
     final bright = _hover || widget.anchor.bright;
-    return MouseRegion(
-      onEnter: (_) => setState(() => _hover = true),
-      onExit: (_) => setState(() => _hover = false),
+    return SizedBox.fromSize(
+      size: widget.area,
       child: AnimatedOpacity(
         opacity: bright ? 1 : GlassDock.dimOpacity,
         duration: GlassDock.fadeDuration,
-        child: SizedBox(
-          width: s,
-          height: full,
-          child: AnimatedBuilder(
-            animation: _c,
-            builder: (context, _) {
-              final t = _c.value;
-              final grow = _seg(t, 0, GlassDock.growEnd, Curves.easeOutBack);
-              final h = math.max(s, s + (full - s) * grow);
-              final blobIn = _seg(t, GlassDock.blobStart, 0.3, Curves.easeOut);
-              final split = _seg(
-                t,
-                GlassDock.blobStart,
-                GlassDock.splitEnd,
-                Curves.easeInOutCubic,
-              );
-              final iconP = _seg(t, GlassDock.iconStart, 1, Curves.easeOut);
-              final r = s * GlassDock.blobRatio / 2 * blobIn * (1 - iconP);
-              // 칸 k(아래 1 → 위 n)의 가운데 높이 (캡슐 아래에서)
-              double slotY(int k) => s / 2 + k * step;
-              final children = <Widget>[];
-              if (r > 0.3) {
-                // ② 흰 덩어리: AD 가운데에서 출발해 칸마다 위로 퍼진다 — gooey 필터로 붙었다 끊어짐
-                final centers = [
-                  for (var k = 1; k <= n; k++)
-                    s / 2 + (slotY(k) - s / 2) * split,
-                ];
-                children.add(
-                  Positioned.fill(
-                    child: ColorFiltered(
-                      colorFilter: const ColorFilter.matrix([
-                        1, 0, 0, 0, 0, //
-                        0, 1, 0, 0, 0, //
-                        0, 0, 1, 0, 0, //
-                        0, 0, 0, 18, -7 * 255,
-                      ]),
-                      child: ImageFiltered(
-                        imageFilter: ui.ImageFilter.blur(
-                          sigmaX: s * GlassDock.gooBlurRatio,
-                          sigmaY: s * GlassDock.gooBlurRatio,
+        child: AnimatedBuilder(
+          animation: _c,
+          builder: (context, _) {
+            final t = _c.value;
+            final grow = _seg(t, 0, GlassDock.growEnd, Curves.easeOutBack);
+            final move = _seg(t, 0, GlassDock.growEnd, Curves.easeInOut);
+            final radius =
+                ui.lerpDouble(arc.closedRadius, arc.openRadius, move)!;
+            final mid = ui.lerpDouble(arc.closedAngle, arc.openAngle, move)!;
+            final stepAngle = step / radius;
+            final half = math.max(0.0, n / 2 * stepAngle * grow);
+            final blobIn = _seg(t, GlassDock.blobStart, 0.3, Curves.easeOut);
+            final split = _seg(
+              t,
+              GlassDock.blobStart,
+              GlassDock.splitEnd,
+              Curves.easeInOutCubic,
+            );
+            final iconP = _seg(t, GlassDock.iconStart, 1, Curves.easeOut);
+            final r = s * GlassDock.blobRatio / 2 * blobIn * (1 - iconP);
+            // 칸 k(0 = AD 맨 위 … n = 맨 아래)의 가운데 — 가운데에서 출발해 split만큼 제자리로 퍼진다
+            Offset slot(int k, double spread) =>
+                arc.point(radius, mid + (k - n / 2) * stepAngle * spread);
+            final capsule =
+                _capsulePath(arc.center, radius, mid - half, mid + half, s);
+            Widget at(Offset c, Widget child) =>
+                Positioned(left: c.dx - s / 2, top: c.dy - s / 2, child: child);
+            final children = <Widget>[
+              // 유리 캡슐 (뒤 흐림 + 색 + 테두리 + 반사광) — 캡슐 모양만 누름을 받는다
+              Positioned.fill(
+                child: ClipPath(
+                  clipper: _PathClipper(capsule),
+                  child: BackdropFilter(
+                    filter: ui.ImageFilter.blur(
+                      sigmaX: GlassDock.blurSigma,
+                      sigmaY: GlassDock.blurSigma,
+                    ),
+                    child: CustomPaint(
+                      painter: _GlassPainter(
+                        capsule: capsule,
+                        shine: _arcPath(
+                          arc.center,
+                          radius - s / 2 + s * GlassDock.shineInsetRatio,
+                          mid - half,
+                          mid + half,
                         ),
-                        child: CustomPaint(
-                          painter: _BlobPainter(centers: centers, radius: r),
+                        shineWidth: s * GlassDock.shineWidthRatio,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ];
+            if (r > 0.3) {
+              children.add(
+                Positioned.fill(
+                  child: IgnorePointer(
+                    child: ClipPath(
+                      clipper: _PathClipper(capsule),
+                      child: ColorFiltered(
+                        colorFilter: const ColorFilter.matrix([
+                          1, 0, 0, 0, 0, //
+                          0, 1, 0, 0, 0, //
+                          0, 0, 1, 0, 0, //
+                          0, 0, 0, 18, -7 * 255,
+                        ]),
+                        child: ImageFiltered(
+                          imageFilter: ui.ImageFilter.blur(
+                            sigmaX: s * GlassDock.gooBlurRatio,
+                            sigmaY: s * GlassDock.gooBlurRatio,
+                          ),
+                          child: CustomPaint(
+                            painter: _BlobPainter(
+                              centers: [
+                                for (var k = 1; k <= n; k++) slot(k, split),
+                              ],
+                              radius: r,
+                            ),
+                          ),
                         ),
                       ),
                     ),
                   ),
+                ),
+              );
+            }
+            if (iconP > 0) {
+              for (var i = 0; i < n; i++) {
+                children.add(
+                  at(
+                    slot(i + 1, 1),
+                    _button(widget.items[i], iconP, 0.6 + 0.4 * iconP),
+                  ),
                 );
               }
-              if (iconP > 0) {
-                for (var i = 0; i < n; i++) {
-                  final k = n - i; // items[0]이 맨 위
-                  children.add(
-                    Positioned(
-                      left: 0,
-                      bottom: slotY(k) - s / 2,
-                      child: _button(widget.items[i], iconP, 0.6 + 0.4 * iconP),
-                    ),
-                  );
-                }
-              }
-              // anchor(AD) — 캡슐 맨 아래, 늘 보임
-              children.add(
-                Positioned(
-                  left: 0,
-                  bottom: 0,
-                  child: _button(widget.anchor, 1, 1),
-                ),
-              );
-              // 잉크 효과용 투명 Material (어디에 놓여도 동작)
-              return Material(
-                type: MaterialType.transparency,
-                // 캡슐은 아래 기준으로 늘어나고, 살짝 넘칠 때(easeOutBack) 영역 위로 나가도 잘리지 않게 Stack
-                child: Stack(
-                  clipBehavior: Clip.none,
-                  children: [
-                    Positioned(
-                      left: 0,
-                      bottom: 0,
-                      width: s,
-                      height: h,
-                      child: _glass(
-                        w: s,
-                        h: h,
-                        child: Stack(
-                          clipBehavior: Clip.none,
-                          children: [
-                            Positioned(
-                              left: 0,
-                              right: 0,
-                              bottom: 0,
-                              height: math.max(h, full),
-                              child: Stack(children: children),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              );
-            },
-          ),
+            }
+            // anchor(AD) — 늘 보임, 펼치면 맨 위 칸으로
+            children.add(at(slot(0, split), _button(widget.anchor, 1, 1)));
+            return Material(
+              type: MaterialType.transparency,
+              // 영역은 넓지만 누름·마우스는 캡슐·버튼에서만 (deferToChild)
+              child: MouseRegion(
+                hitTestBehavior: HitTestBehavior.deferToChild,
+                onEnter: (_) => setState(() => _hover = true),
+                onExit: (_) => setState(() => _hover = false),
+                child: Stack(clipBehavior: Clip.none, children: children),
+              ),
+            );
+          },
         ),
       ),
     );
   }
 }
 
-/// 흰 원들 (아래에서 잰 가운데 높이 [centers], 반지름 [radius]) — 캔버스 아래 기준
+/// 중심 [c], 반지름 [r]의 원호 a0→a1
+Path _arcPath(Offset c, double r, double a0, double a1) => Path()
+  ..addArc(Rect.fromCircle(center: c, radius: r), a0, a1 - a0);
+
+/// 원호를 따라 휜 캡슐 (굵기 [w], 양 끝 둥글게). a0 == a1이면 원 하나
+Path _capsulePath(Offset c, double radius, double a0, double a1, double w) {
+  Offset on(double a) => c + Offset(math.cos(a), math.sin(a)) * radius;
+  final h = w / 2;
+  return Path()
+    ..arcTo(Rect.fromCircle(center: c, radius: radius + h), a0, a1 - a0, true)
+    ..arcTo(Rect.fromCircle(center: on(a1), radius: h), a1, math.pi, false)
+    ..arcTo(Rect.fromCircle(center: c, radius: radius - h), a1, a0 - a1, false)
+    ..arcTo(Rect.fromCircle(center: on(a0), radius: h), a0 + math.pi, math.pi, false)
+    ..close();
+}
+
+class _PathClipper extends CustomClipper<Path> {
+  final Path path;
+  _PathClipper(this.path);
+  @override
+  Path getClip(Size size) => path;
+  @override
+  bool shouldReclip(_PathClipper old) => old.path != path;
+}
+
+class _GlassPainter extends CustomPainter {
+  final Path capsule, shine;
+  final double shineWidth;
+  _GlassPainter({
+    required this.capsule,
+    required this.shine,
+    required this.shineWidth,
+  });
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final b = capsule.getBounds();
+    canvas.drawPath(
+      capsule,
+      Paint()
+        ..shader = const LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [GlassDock.glassTop, GlassDock.glassBottom],
+        ).createShader(b),
+    );
+    canvas.drawPath(
+      shine,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeCap = StrokeCap.round
+        ..strokeWidth = shineWidth
+        ..maskFilter = MaskFilter.blur(BlurStyle.normal, shineWidth / 2)
+        ..color = GlassDock.shine,
+    );
+    canvas.drawPath(
+      capsule,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1
+        ..color = GlassDock.rim,
+    );
+  }
+
+  @override
+  bool hitTest(Offset position) => capsule.contains(position);
+
+  @override
+  bool shouldRepaint(_GlassPainter old) => true;
+}
+
+/// 흰 원들 (가운데 [centers], 반지름 [radius])
 class _BlobPainter extends CustomPainter {
-  final List<double> centers;
+  final List<Offset> centers;
   final double radius;
   _BlobPainter({required this.centers, required this.radius});
 
@@ -350,11 +400,10 @@ class _BlobPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final paint = Paint()..color = GlassDock.blob;
     for (final c in centers) {
-      canvas.drawCircle(Offset(size.width / 2, size.height - c), radius, paint);
+      canvas.drawCircle(c, radius, paint);
     }
   }
 
   @override
-  bool shouldRepaint(_BlobPainter old) =>
-      old.radius != radius || old.centers.toString() != centers.toString();
+  bool shouldRepaint(_BlobPainter old) => true;
 }
