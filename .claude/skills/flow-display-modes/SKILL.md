@@ -143,3 +143,6 @@ main.dart에서 trip은 `switch` 앞에서 `TripModeView`로 먼저 돌려준다
   - 시안은 실제 앱 캡처(PrintWindow)에서 아이콘·버튼을 잘라 붙이고 실제 액자 PNG를 쓰면 "캔바 디자인과 다르다"는 지적이 없다. 액자 간격은 PNG 끝이 아니라 보이는 테두리(알파>60 bbox: 27,26 ~ 657,825 / 684×851) 기준으로 잰다.
 - **Canva 시안 절차 (빠른 방법)**: 실제 에셋(액자 PNG)으로 PIL 목업(1920×1080, 정중앙·영역 점선 표시)을 scratchpad에 그림 → `create-upload-url` → `curl -X POST -H "Content-Type: application/octet-stream" --data-binary @파일 <url>` → 받은 mediaId를 `create-design(references=[id], format "Presentation (16:9)")` → 15초 뒤부터 `get-create-design-async-job`으로 링크 받기. 약 5분. Canva AI로 처음부터 그리게 하면 실제 액자 모양과 달라진다.
 - 첨부 이미지는 첫 메시지에 안 붙고 다음 메시지로 올 수 있다. 없으면 먼저 말하고, 오면 그 모양에 맞춘다.
+
+### URL 모드 실제 확인 방법 (v1.18.0)
+- 설정 파일 `OneDrive\문서\FlowSettings\trip_background.json`을 scratchpad에 백업 → **Python `json.dump`로** `mode:url`, `urls:[짧은 mp4 2개(w3schools mov_bbb.mp4 10초, movie.mp4 12초)]` 저장(bash printf로 쓰면 경로 `\` 이스케이프가 깨져 JSON 읽기 실패 → 조용히 빈 값 → 하늘만 보임) → `run_app.py --skip-build` → PrintWindow 캡처(창 제목 `Flow v1.18.0`) → 재생 버튼(타이머 정지면 영상도 멈춤)을 PostMessage로 누르고 3초마다 캡처 → 토끼→곰→(검은 화면 약 1초)→토끼 확인 → 백업 되돌리기.
