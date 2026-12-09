@@ -10,13 +10,20 @@ description: Flow 앱의 윈도우 실행파일(exe)을 만들거나, 빌드·�
 ```
 python tools/build_exe.py              # 빌드 + 폴더형 + 단일 exe (약 20초)
 python tools/build_exe.py --skip-build # 이미 빌드된 결과로 묶기만
-python tools/build_exe.py --install    # + 내 문서/FlowApp/Flow.exe 복사 + 바탕화면 'Flow' 바로가기
+python tools/build_exe.py --install    # + 내 문서/FlowApp/Flow/ 폴더형 복사 + 바탕화면 'Flow' 바로가기(→ FlowApp/Flow/flow.exe)
 ```
 사용자는 `tools\build_exe.bat`을 더블클릭해도 된다. 새로 스크립트를 짜거나 예전 `.evb`를 손으로 고치지 않는다.
 
 - **bat 파일 규칙** (2026-11-26 사용자 지적: 더블클릭하자 `'��릭' is not recognized` 오류): 원인은 bat의 한국어 주석이 UTF-8 + LF 줄끝이라 cmd(CP949로 읽음)가 줄을 잘못 나눠 주석 일부를 명령으로 실행한 것. **bat은 ASCII만, CRLF 줄끝**으로 쓴다. `.gitattributes`에 `*.bat text eol=crlf`. 한국어 설명은 py 파일에 둔다.
 - **빌드 전 실행 중인 개발용 앱 닫기** (같은 날 지적: `LNK1104: cannot open file ...Release\flow.exe`): 원인은 작업 끝마다 run_app.py로 띄운 `build\...\Release\flow.exe`가 떠 있어 링커가 exe를 덮어쓰지 못한 것. `run_flutter_build()`가 `run_app.close_running()`을 불러 build 폴더 flow.exe만 닫는다(dist\Flow.exe는 그대로). 첫 빌드가 실패하면 **한 번 자동으로 다시** 빌드한다(C1083·잠금 해제 지연, flow-run-app과 같은 현상).
 - 검사: 개발용 앱을 띄운 상태에서 `cmd //c "tools\\build_exe.bat < nul"` → `> 실행 중이던 Flow 종료`, 빌드·묶기 성공, 빈 폴더로 복사한 dist\Flow.exe 창 제목 `Flow v1.7.3` (2026-11-26).
+
+## ⚠ 단일 exe(Enigma)에서는 URL 영상(WebView2)이 안 나온다 (2026-12-09, v1.18.3)
+
+- 사용자 요청 "바탕화면 바로가기로 URL 영상 재생되는지 확인" → 단일 `Flow.exe`는 재생 중(일시정지 아이콘)인데 창문이 **검은 화면**, 같은 빌드의 폴더형 `dist/Flow/flow.exe`는 영상이 나옴. 추정 원인: Enigma 가상화(`ShareVirtualSystem True`)가 WebView2 보조 프로세스(msedgewebview2)까지 씌워 그림이 전달되지 않음. 닫은 뒤 접근 거부되는 "Flow" 프로세스 2개가 남기도 했다.
+- 사용자 질문 "왜 enigma를 이용하지, VS Code에서 릴리즈 실행파일을 만들지 못하나?" → 답: Flutter 윈도우 릴리즈는 exe 하나가 아니라 **폴더**(flow.exe + dll + data)이고 파일 하나로 만드는 기능이 없다. Enigma는 묶기만 했다. 바로가기로만 쓰면 Enigma가 필요 없다 → 선택 "진행".
+- **지금 설치(`--install`) = 폴더형**: `dist/Flow` → `문서/FlowApp/Flow/`(data는 지우고 새로 복사), 바로가기 대상·아이콘 = `FlowApp/Flow/flow.exe`. `dist/Flow.exe`(단일)는 다른 PC에 파일 하나로 옮길 때만 쓴다(URL 모드 안 됨).
+- 확인 방법: lnk로 실행 → PrintWindow 캡처 → 재생 버튼을 PostMessage로 누름 → 4초 간격 2장의 유리 영역(300,300~520,600) 밝기 차이 > 0이면 재생 중(폴더형 27.5, 단일 exe 0.0). 예전 단일 설치본 `FlowApp/Flow.exe`는 지우지 않고 남겨 둠(파일 삭제는 확인 필요).
 
 ## 바탕화면 바로가기 (`--install`, 2026-12-06 요청 "실행파일 만들고 바로가기 아이콘 바탕화면에 넣기")
 

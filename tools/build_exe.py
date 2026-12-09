@@ -3,7 +3,7 @@
 사용법 (프로젝트 루트에서):
     python tools/build_exe.py              # 빌드 + 폴더형 + 단일 exe
     python tools/build_exe.py --skip-build # 이미 빌드된 결과로 패키징만
-    python tools/build_exe.py --install    # + 내 문서/FlowApp/Flow.exe 복사, 바탕화면 'Flow' 바로가기
+    python tools/build_exe.py --install    # + 내 문서/FlowApp/Flow/ 폴더형 복사, 바탕화면 'Flow' 바로가기
 
 결과:
     dist/Flow/flow.exe  폴더형 (dll, data 폴더와 함께 실행)
@@ -240,10 +240,12 @@ def known_folder(name):
 
 
 def install_with_shortcut():
-    """고정 위치(내 문서/FlowApp/Flow.exe)에 최신본을 두고 바탕화면 바로가기가 그걸 가리키게 한다.
-    다음 빌드 때도 같은 파일만 바꾸므로 바로가기는 그대로 최신 버전을 연다 (2026-12-06 사용자 선택)."""
-    target_dir = os.path.join(known_folder('MyDocuments'), INSTALL_DIR_NAME)
-    target = os.path.join(target_dir, 'Flow.exe')
+    """고정 위치(내 문서/FlowApp/Flow/)에 **폴더형** 최신본을 두고 바탕화면 바로가기가 그 안 flow.exe를 가리키게 한다.
+    다음 빌드 때도 같은 폴더만 바꾸므로 바로가기는 그대로 최신 버전을 연다 (2026-12-06 사용자 선택).
+    v1.18.3(2026-12-09): 단일 exe(Enigma)로는 WebView2 URL 영상이 검은 화면이라 폴더형으로 바꿨다
+    (사용자 질문 "왜 enigma를 이용하지" → 선택 "진행")."""
+    target_dir = os.path.join(known_folder('MyDocuments'), INSTALL_DIR_NAME, 'Flow')
+    target = os.path.join(target_dir, 'flow.exe')
     os.makedirs(target_dir, exist_ok=True)
     # 설치본이 실행 중이면 덮어쓸 수 없으니 그 경로의 프로세스만 닫는다.
     subprocess.run(
@@ -251,7 +253,10 @@ def install_with_shortcut():
          "Get-Process flow -ErrorAction SilentlyContinue | "
          f"Where-Object {{ $_.Path -eq '{target}' }} | Stop-Process -Force"],
         capture_output=True)
-    shutil.copy2(OUT_EXE, target)
+    data_dir = os.path.join(target_dir, 'data')
+    if os.path.isdir(data_dir):
+        shutil.rmtree(data_dir)  # 예전 그림·코드가 섞이지 않게 data는 새로
+    shutil.copytree(APP_DIR, target_dir, dirs_exist_ok=True)
     link = os.path.join(known_folder('Desktop'), SHORTCUT_NAME)
     ps = (
         f"$s=(New-Object -ComObject WScript.Shell).CreateShortcut('{link}');"
@@ -270,7 +275,7 @@ def main():
     parser = argparse.ArgumentParser(description='Flow 윈도우 실행파일 만들기')
     parser.add_argument('--skip-build', action='store_true', help='flutter 빌드를 건너뜀')
     parser.add_argument('--install', action='store_true',
-                        help='내 문서/FlowApp/Flow.exe로 복사하고 바탕화면 바로가기 만들기')
+                        help='내 문서/FlowApp/Flow/에 폴더형 복사하고 바탕화면 바로가기 만들기')
     args = parser.parse_args()
 
     if not args.skip_build:
