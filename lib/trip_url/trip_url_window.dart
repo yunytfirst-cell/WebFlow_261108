@@ -25,8 +25,11 @@ class TripUrlWindow extends StatefulWidget {
     this.playing = true,
   });
 
-  /// 유리 버튼 묶음 자리 (액자 그림 대비) — 오른쪽 아래 테두리 위 (시험 앱 TripGlass와 같은 값)
-  static const double dockCenterXRatio = 0.88, dockBottomRatio = 0.12;
+  /// 유리 버튼 묶음 자리 (액자 그림 대비, v1.18.2 사용자 지시 "액자의 타원 부분에 아이콘", 선택 "오른쪽 테두리 홈 가운데, 곡선 따라").
+  /// 액자 PNG를 재 보니 오른쪽 테두리(유리 끝 0.83 ~ 바깥 밝은 줄 0.92)의 가운데가 높이 0.50~0.70에서 0.88~0.87이고,
+  /// 0.70 아래로는 둥글게 안으로 들어간다(0.80에서 0.83). → AD 가운데를 곧은 구간 끝(높이 [dockAnchorYRatio])에 두고
+  /// 위로 펼쳐지는 캡슐도 홈(가장 어두운 곳, 0.50~0.70에서 0.91~0.90) 가운데([dockCenterXRatio])를 지나게 한다 — 0.876(고리 가운데)은 유리 끝을 덮었다. (예전 bottom 0.12는 AD가 곡선 밖으로 나갔다)
+  static const double dockCenterXRatio = 0.90, dockAnchorYRatio = 0.70;
 
   /// 상태 확인 간격 (AD 표시·다음 주소로 넘기기)
   static const Duration probeInterval = Duration(seconds: 1);
@@ -223,7 +226,7 @@ class _TripUrlWindowState extends State<TripUrlWindow> {
           // 3. 오른쪽 아래 테두리 위 유리 버튼 묶음 (부모 영역 안에 둔다 — 밖이면 눌리지 않음)
           Positioned(
             left: w * TripUrlWindow.dockCenterXRatio - btn / 2,
-            bottom: h * TripUrlWindow.dockBottomRatio,
+            bottom: h * (1 - TripUrlWindow.dockAnchorYRatio) - btn / 2,
             child: _dock(btn),
           ),
         ],

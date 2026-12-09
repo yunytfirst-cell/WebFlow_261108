@@ -161,6 +161,7 @@ void main() {
       return t.widget<AnimatedOpacity>(find.byType(AnimatedOpacity)).opacity;
     }
     expect(await opacity(false), GlassDock.dimOpacity);
+    expect(find.byType(Tooltip), findsNothing, reason: 'v1.18.2 설명 텍스트(툴팁) 없음');
     expect(await opacity(true), 1.0);
   });
 }

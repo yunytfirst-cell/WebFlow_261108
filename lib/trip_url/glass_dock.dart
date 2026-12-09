@@ -127,8 +127,10 @@ class _GlassDockState extends State<GlassDock>
       opacity: opacity,
       child: Transform.scale(
         scale: scale,
-        child: Tooltip(
-          message: it.tooltip,
+        // v1.18.2 사용자 지시 "설명 텍스트 제거": 툴팁 없이 이름은 화면 읽기용(Semantics)으로만
+        child: Semantics(
+          label: it.tooltip,
+          button: true,
           child: InkResponse(
             key: it.key,
             onTap: opacity > 0.5 ? it.onTap : null,
