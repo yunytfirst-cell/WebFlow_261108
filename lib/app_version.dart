@@ -1,7 +1,7 @@
 // Flow 앱 버전. pubspec.yaml의 `version: <appVersion>+<appBuild>`와 항상 같아야 한다.
 // (test/app_version_test.dart가 검사한다. 올리는 규칙은 .claude/skills/flow-versioning)
-const String appVersion = '1.18.0';
-const int appBuild = 88;
+const String appVersion = '1.18.1';
+const int appBuild = 89;
 
 /// 이 버전을 만든 날짜 = CHANGELOG.md 맨 위 `## 버전 (+빌드) — 날짜`의 날짜 (버전을 올릴 때 함께 바꾼다).
 const String appDate = '2026-12-09';

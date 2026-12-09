@@ -2,14 +2,17 @@ import 'dart:math' as math;
 import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 
-/// Flow Trip URL 모드 액자 오른쪽 아래 유리 버튼 묶음 (시험 앱 trip_url_test에서 옮김, 2026-12-09 사용자 지시: 투명 유리 원형 버튼, 접혀 있으면 [anchor](AD) 1개,
-/// 누르면 유리 원이 물방울처럼 위로 늘어나며 [items]가 펼쳐지고 다시 누르면 접힌다).
-/// 움직임(사용자 참고 영상 화면녹화_20261209_115210.mp4 — 탭 바 버튼에서 물방울이 튀어나와 알약으로 늘어나고
-/// 흰 점이 아이콘으로 바뀜, 접을 땐 거꾸로)을 세로로 옮김. 시간 t(0→1) 구간:
-///  ① [dropEnd]까지: 작은 유리 물방울이 anchor에서 위로 튀어 올라 알약 자리 맨 아래에서 지름 크기가 됨
-///  ② [growStart]~[growEnd]: 알약이 위로 늘어남(easeOutBack), 폭은 가운데쯤 [neckRatio]만큼 잘록 → 출렁이는 물방울 느낌
-///  ③ [blobStart]~[blobEnd]: 칸마다 흰 점이 커짐 ④ [iconStart]~1: 흰 점이 줄며 아이콘이 나타남
-/// 접기는 같은 구간을 거꾸로(흰 점 → 알약 줄어듦 → 물방울이 anchor로 들어감).
+/// Trip URL 모드 액자 오른쪽 아래 유리 버튼 묶음 (시험 앱 trip_url_test와 같은 파일, 2026-12-09 사용자 지시).
+/// 접혀 있으면 [anchor](AD) 유리 원 1개. 누르면 **AD 원이 위로 늘어나 AD까지 감싼 캡슐 하나**가 되고
+/// (v1.18.1 사용자 그림 "펼칠 때 테두리 타원형"), [items]가 위에 나타난다. 다시 누르면 접힌다.
+/// 움직임(사용자 참고 영상 화면녹화_20261209_115210.mp4를 초당 15장으로 본 것)을 세로로 옮김. t(0→1):
+///  ① 0~[growEnd]: 캡슐이 위로 늘어남 — easeOutBack이라 살짝 더 길어졌다 돌아온다
+///  ② [blobStart]~[splitEnd]: AD 자리에서 흰 덩어리가 위로 늘어나며 물방울처럼 잘록해지다 칸마다 끊어져 나뉜다
+///     (흰 원들을 흐린 뒤 알파를 세게 자르는 'gooey' 필터 — 가까우면 붙고 멀어지면 끊어진다)
+///  ③ [iconStart]~1: 흰 원이 줄며 아이콘이 나타난다
+/// 접기는 같은 구간을 거꾸로(아이콘 → 흰 원 → 합쳐지며 AD로 들어감 → 캡슐 줄어듦).
+/// 밝기(v1.18.1 사용자 지시 "AD 버튼 지금보다 70% 어둡게, 마우스 올리면 밝게"): 평소 [dimOpacity],
+/// 마우스를 올리면 1. 광고 중([GlassDockItem.bright] anchor)은 상태 표시라 늘 밝다.
 class GlassDock extends StatefulWidget {
   final double size;
   final bool expanded;
@@ -26,30 +29,29 @@ class GlassDock extends StatefulWidget {
     required this.items,
   });
 
-  /// 버튼 사이 간격 (지름 대비, Flow ControlColumn.gapRatio)
-  static const double gapRatio = 0.34;
-
   /// 아이콘·글자 크기 (지름 대비)
   static const double iconRatio = 0.6, textRatio = 0.34;
 
-  /// 펼침·접힘 시간
-  static const Duration openDuration = Duration(milliseconds: 520),
-      closeDuration = Duration(milliseconds: 360);
+  /// 캡슐 안 칸 사이 간격 (지름 대비)
+  static const double innerGapRatio = 0.12;
 
-  /// 늘어나는 도중 폭이 잘록해지는 정도
-  static const double neckRatio = 0.16;
+  /// 펼침·접힘 시간
+  static const Duration openDuration = Duration(milliseconds: 620),
+      closeDuration = Duration(milliseconds: 420);
 
   /// 구간 (전체 시간 대비)
-  static const double dropEnd = 0.22,
-      growStart = 0.2,
-      growEnd = 0.6,
-      blobStart = 0.45,
-      blobEnd = 0.72,
-      iconStart = 0.7;
+  static const double growEnd = 0.5,
+      blobStart = 0.08,
+      splitEnd = 0.68,
+      iconStart = 0.66;
 
-  /// 흰 점 지름 (버튼 지름 대비), 알약 안 칸 사이 간격 (지름 대비)
-  static const double blobRatio = 0.5, innerGapRatio = 0.12;
-  static const Color blob = Color(0xF2FFFFFF);
+  /// 흰 원 지름 (버튼 지름 대비), gooey 흐림 (지름 대비)
+  static const double blobRatio = 0.56, gooBlurRatio = 0.14;
+  static const Color blob = Color(0xFFFFFFFF);
+
+  /// 평소 밝기 (70% 어둡게), 바뀌는 시간
+  static const double dimOpacity = 0.3;
+  static const Duration fadeDuration = Duration(milliseconds: 200);
 
   /// 유리: 위 밝고 아래 어두운 반투명 회색 + 흰 테두리 + 뒤 흐림
   static const Color glassTop = Color(0x8CE9ECF0),
@@ -68,11 +70,9 @@ class GlassDock extends StatefulWidget {
     return ref * 0.28 * (2 / 3) * displayScale;
   }
 
-  /// 다 펼친 알약 높이 / 전체 높이(anchor + 간격 + 알약)
-  static double pillHeight(double size, int count) =>
-      size * count + size * innerGapRatio * (count - 1);
+  /// 다 펼친 캡슐 높이 (anchor + 칸 [count]개)
   static double fullHeight(double size, int count) =>
-      size * (1 + gapRatio) + pillHeight(size, count);
+      size + count * size * (1 + innerGapRatio);
 
   @override
   State<GlassDock> createState() => _GlassDockState();
@@ -101,6 +101,7 @@ class _GlassDockState extends State<GlassDock>
     reverseDuration: GlassDock.closeDuration,
     value: widget.expanded ? 1 : 0,
   );
+  bool _hover = false;
 
   static double _seg(double t, double a, double b, [Curve c = Curves.linear]) =>
       c.transform(((t - a) / (b - a)).clamp(0.0, 1.0));
@@ -163,8 +164,8 @@ class _GlassDockState extends State<GlassDock>
     );
   }
 
-  /// 유리 모양 (원·알약 공통)
-  Widget _glass({required double w, required double h, Widget? child}) {
+  /// 유리 캡슐
+  Widget _glass({required double w, required double h, required Widget child}) {
     final radius = BorderRadius.circular(w / 2);
     return SizedBox(
       width: w,
@@ -194,7 +195,7 @@ class _GlassDockState extends State<GlassDock>
                   left: w * 0.2,
                   right: w * 0.2,
                   top: 1,
-                  height: math.min(h, w) * 0.32,
+                  height: w * 0.32,
                   child: DecoratedBox(
                     decoration: BoxDecoration(
                       borderRadius: BorderRadius.circular(w),
@@ -206,7 +207,7 @@ class _GlassDockState extends State<GlassDock>
                     ),
                   ),
                 ),
-                ?child,
+                child,
               ],
             ),
           ),
@@ -219,105 +220,139 @@ class _GlassDockState extends State<GlassDock>
   Widget build(BuildContext context) {
     final s = widget.size;
     final n = widget.items.length;
-    final gap = s * GlassDock.gapRatio;
-    final inner = s * GlassDock.innerGapRatio;
-    final pillMax = GlassDock.pillHeight(s, n);
+    final step = s * (1 + GlassDock.innerGapRatio);
     final full = GlassDock.fullHeight(s, n);
-    return SizedBox(
-      width: s,
-      height: full,
-      child: AnimatedBuilder(
-        animation: _c,
-        builder: (context, _) {
-          final t = _c.value;
-          final children = <Widget>[];
-          if (t > 0 && t < GlassDock.dropEnd) {
-            // ① 물방울: anchor 가운데 → 알약 맨 아래 칸 가운데, 지름 0.3s → s
-            final e = _seg(t, 0, GlassDock.dropEnd, Curves.easeOutCubic);
-            final d = s * (0.3 + 0.7 * e);
-            final cy = s / 2 + (s + gap) * e; // 아래에서부터 가운데 높이
-            children.add(
-              Positioned(
-                left: (s - d) / 2,
-                bottom: cy - d / 2,
-                child: _glass(w: d, h: d),
-              ),
-            );
-          } else if (t >= GlassDock.dropEnd) {
-            final g = _seg(
-              t,
-              GlassDock.growStart,
-              GlassDock.growEnd,
-              Curves.easeOutBack,
-            );
-            final gl = _seg(t, GlassDock.growStart, GlassDock.growEnd);
-            final h = math.max(s, s + (pillMax - s) * g);
-            final w = s * (1 - GlassDock.neckRatio * math.sin(math.pi * gl));
-            final blobP = _seg(
-              t,
-              GlassDock.blobStart,
-              GlassDock.blobEnd,
-              Curves.easeOutBack,
-            );
-            final iconP = _seg(t, GlassDock.iconStart, 1, Curves.easeOut);
-            final slots = <Widget>[];
-            for (var i = 0; i < n; i++) {
-              final k = n - 1 - i; // 아래에서 몇 번째 칸
-              final cy = s / 2 + k * (s + inner);
-              final bd = s * GlassDock.blobRatio * blobP * (1 - iconP);
-              if (bd > 0.5) {
-                slots.add(
-                  Positioned(
-                    left: (w - bd) / 2,
-                    bottom: cy - bd / 2,
-                    child: Container(
-                      width: bd,
-                      height: bd,
-                      decoration: const BoxDecoration(
-                        color: GlassDock.blob,
-                        shape: BoxShape.circle,
+    final bright = _hover || widget.anchor.bright;
+    return MouseRegion(
+      onEnter: (_) => setState(() => _hover = true),
+      onExit: (_) => setState(() => _hover = false),
+      child: AnimatedOpacity(
+        opacity: bright ? 1 : GlassDock.dimOpacity,
+        duration: GlassDock.fadeDuration,
+        child: SizedBox(
+          width: s,
+          height: full,
+          child: AnimatedBuilder(
+            animation: _c,
+            builder: (context, _) {
+              final t = _c.value;
+              final grow = _seg(t, 0, GlassDock.growEnd, Curves.easeOutBack);
+              final h = math.max(s, s + (full - s) * grow);
+              final blobIn = _seg(t, GlassDock.blobStart, 0.3, Curves.easeOut);
+              final split = _seg(
+                t,
+                GlassDock.blobStart,
+                GlassDock.splitEnd,
+                Curves.easeInOutCubic,
+              );
+              final iconP = _seg(t, GlassDock.iconStart, 1, Curves.easeOut);
+              final r = s * GlassDock.blobRatio / 2 * blobIn * (1 - iconP);
+              // 칸 k(아래 1 → 위 n)의 가운데 높이 (캡슐 아래에서)
+              double slotY(int k) => s / 2 + k * step;
+              final children = <Widget>[];
+              if (r > 0.3) {
+                // ② 흰 덩어리: AD 가운데에서 출발해 칸마다 위로 퍼진다 — gooey 필터로 붙었다 끊어짐
+                final centers = [
+                  for (var k = 1; k <= n; k++)
+                    s / 2 + (slotY(k) - s / 2) * split,
+                ];
+                children.add(
+                  Positioned.fill(
+                    child: ColorFiltered(
+                      colorFilter: const ColorFilter.matrix([
+                        1, 0, 0, 0, 0, //
+                        0, 1, 0, 0, 0, //
+                        0, 0, 1, 0, 0, //
+                        0, 0, 0, 18, -7 * 255,
+                      ]),
+                      child: ImageFiltered(
+                        imageFilter: ui.ImageFilter.blur(
+                          sigmaX: s * GlassDock.gooBlurRatio,
+                          sigmaY: s * GlassDock.gooBlurRatio,
+                        ),
+                        child: CustomPaint(
+                          painter: _BlobPainter(centers: centers, radius: r),
+                        ),
                       ),
                     ),
                   ),
                 );
               }
               if (iconP > 0) {
-                slots.add(
-                  Positioned(
-                    left: (w - s) / 2,
-                    bottom: cy - s / 2,
-                    child: _button(widget.items[i], iconP, 0.6 + 0.4 * iconP),
-                  ),
-                );
+                for (var i = 0; i < n; i++) {
+                  final k = n - i; // items[0]이 맨 위
+                  children.add(
+                    Positioned(
+                      left: 0,
+                      bottom: slotY(k) - s / 2,
+                      child: _button(widget.items[i], iconP, 0.6 + 0.4 * iconP),
+                    ),
+                  );
+                }
               }
-            }
-            children.add(
-              Positioned(
-                left: (s - w) / 2,
-                bottom: s + gap,
-                child: _glass(
-                  w: w,
-                  h: h,
-                  child: Stack(clipBehavior: Clip.none, children: slots),
+              // anchor(AD) — 캡슐 맨 아래, 늘 보임
+              children.add(
+                Positioned(
+                  left: 0,
+                  bottom: 0,
+                  child: _button(widget.anchor, 1, 1),
                 ),
-              ),
-            );
-          }
-          // anchor(AD) — 늘 보임
-          children.add(
-            Positioned(
-              left: 0,
-              bottom: 0,
-              child: _glass(w: s, h: s, child: _button(widget.anchor, 1, 1)),
-            ),
-          );
-          // 잉크 효과용 투명 Material (어디에 놓여도 동작)
-          return Material(
-            type: MaterialType.transparency,
-            child: Stack(clipBehavior: Clip.none, children: children),
-          );
-        },
+              );
+              // 잉크 효과용 투명 Material (어디에 놓여도 동작)
+              return Material(
+                type: MaterialType.transparency,
+                // 캡슐은 아래 기준으로 늘어나고, 살짝 넘칠 때(easeOutBack) 영역 위로 나가도 잘리지 않게 Stack
+                child: Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    Positioned(
+                      left: 0,
+                      bottom: 0,
+                      width: s,
+                      height: h,
+                      child: _glass(
+                        w: s,
+                        h: h,
+                        child: Stack(
+                          clipBehavior: Clip.none,
+                          children: [
+                            Positioned(
+                              left: 0,
+                              right: 0,
+                              bottom: 0,
+                              height: math.max(h, full),
+                              child: Stack(children: children),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            },
+          ),
+        ),
       ),
     );
   }
+}
+
+/// 흰 원들 (아래에서 잰 가운데 높이 [centers], 반지름 [radius]) — 캔버스 아래 기준
+class _BlobPainter extends CustomPainter {
+  final List<double> centers;
+  final double radius;
+  _BlobPainter({required this.centers, required this.radius});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()..color = GlassDock.blob;
+    for (final c in centers) {
+      canvas.drawCircle(Offset(size.width / 2, size.height - c), radius, paint);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_BlobPainter old) =>
+      old.radius != radius || old.centers.toString() != centers.toString();
 }

@@ -144,4 +144,23 @@ void main() {
     await t.pumpAndSettle();
     expect(find.byKey(const ValueKey('in')), findsNothing);
   });
+
+  testWidgets('유리 묶음 밝기: 평소 70% 어둡게, 광고 중(AD 밝음)은 늘 밝게 (v1.18.1)', (t) async {
+    Future<double> opacity(bool adBright) async {
+      await t.pumpWidget(MaterialApp(
+        home: Center(
+          child: GlassDock(
+            size: 24,
+            expanded: false,
+            anchor: GlassDockItem(key: const ValueKey('ad'), tooltip: 'ad', icon: const Text('AD'), bright: adBright),
+            items: const [GlassDockItem(key: ValueKey('in'), tooltip: 'in', icon: Icon(Icons.add))],
+          ),
+        ),
+      ));
+      await t.pumpAndSettle();
+      return t.widget<AnimatedOpacity>(find.byType(AnimatedOpacity)).opacity;
+    }
+    expect(await opacity(false), GlassDock.dimOpacity);
+    expect(await opacity(true), 1.0);
+  });
 }
