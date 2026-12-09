@@ -146,5 +146,11 @@ main.dart에서 trip은 `switch` 앞에서 `TripModeView`로 먼저 돌려준다
 - **Canva 시안 절차 (빠른 방법)**: 실제 에셋(액자 PNG)으로 PIL 목업(1920×1080, 정중앙·영역 점선 표시)을 scratchpad에 그림 → `create-upload-url` → `curl -X POST -H "Content-Type: application/octet-stream" --data-binary @파일 <url>` → 받은 mediaId를 `create-design(references=[id], format "Presentation (16:9)")` → 15초 뒤부터 `get-create-design-async-job`으로 링크 받기. 약 5분. Canva AI로 처음부터 그리게 하면 실제 액자 모양과 달라진다.
 - 첨부 이미지는 첫 메시지에 안 붙고 다음 메시지로 올 수 있다. 없으면 먼저 말하고, 오면 그 모양에 맞춘다.
 
+### 유리 버튼 곡선 배치 시안 (2026-12-09 사용자 지시 "접는 아이콘 위치 좌하쪽으로, 펼치는 것은 좌하를 기준으로 타원 형태로 위·아래 이동, 캔바에서 시안 펼침·접힘 2장")
+- 만드는 법: `python tools/trip_frame/dock_mockup.py` (경로 상수 SRC = 사용자 화면 캡처, FRAME = 액자 PNG) → scratchpad에 `mock_closed.png`·`mock_open.png`(1920×1080, 왼쪽 창문 + 오른쪽 2.2배 확대) → 위 Canva 절차(업로드 2번, `create-design` references 2개 + outline 2장 "이미지 그대로 꽉 채우기").
+- 곡선 = **유리 경로를 바깥으로 0.072×폭만큼 띄운 선**(측정한 홈: 유리 끝 0.829 → 홈 0.90). 오른쪽 곧은 구간(x = glassRight + off)과 아래 오른쪽 원(중심 (glassRight − bottomRadius, bottomCurveStartY), 반지름 bottomRadius + off). 그 선의 길이로 위치를 잰다: AD = 원호 38° 지점(좌하), 칸 간격 지름×1.12로 선을 따라 위로 🔇 · − · +.
+- 그리기 함정: PIL 두꺼운 `line(joint='curve')`를 반투명으로 그리면 마디마다 검은 빗금이 생긴다 → 1px마다 원을 찍어(불투명) 레이어 전체에 투명도. `−`는 맑은 고딕에 없어 네모로 나와 선으로 직접 그린다.
+- 사용자 확인 전이라 앱 코드는 바꾸지 않았다(시안 확정 뒤 GlassDock을 곡선 배치로).
+
 ### URL 모드 실제 확인 방법 (v1.18.0)
 - 설정 파일 `OneDrive\문서\FlowSettings\trip_background.json`을 scratchpad에 백업 → **Python `json.dump`로** `mode:url`, `urls:[짧은 mp4 2개(w3schools mov_bbb.mp4 10초, movie.mp4 12초)]` 저장(bash printf로 쓰면 경로 `\` 이스케이프가 깨져 JSON 읽기 실패 → 조용히 빈 값 → 하늘만 보임) → `run_app.py --skip-build` → PrintWindow 캡처(창 제목 `Flow v1.18.0`) → 재생 버튼(타이머 정지면 영상도 멈춤)을 PostMessage로 누르고 3초마다 캡처 → 토끼→곰→(검은 화면 약 1초)→토끼 확인 → 백업 되돌리기.
