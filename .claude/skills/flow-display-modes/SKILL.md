@@ -143,14 +143,18 @@ main.dart에서 trip은 `switch` 앞에서 `TripModeView`로 먼저 돌려준다
 - **세로로 늘리기는 없앴다 (v1.16.2 사용자 지시 "액자 비율 원상복귀", 선택 "세로 늘림만 없애기")**: v1.16.1에서 `windowHeightFor`·`maxStretch 1.5`·`TripWindow(height:)`로 세로만 늘렸더니 액자가 너무 길쭉해졌다. 지금은 높이 = 폭 ÷ 사진 비율(684/851)만 쓴다. **액자는 비율을 바꾸지 않는다** — '더 크게'라는 요청이 오면 비율을 지킨 채 키우는 방법(폭 제한 풀기)을 먼저 제안하고, 늘린 모양은 시안으로 먼저 보여 준다.
 - 2026-12-07 (15차): "아이콘 간격 일정, 액자 위 = 아이콘 위, 하단 버튼 액자에 부착, 휴대폰 비율(앱 창 9:16)" → 시안 1안 https://canva.link/l5b8hcyzw2mb9q4, "액자 기존 비율·간격 축소" → 2안 https://canva.link/v6bmkl4haibhlny → 사용자 "아니, 그전 상태로" + 선택 "앱 그대로(v1.16.2), 시안 버림". **앱은 v1.16.2 배치를 유지한다**(모드·테마 사이 큰 간격, 액자 가운데 배치, 창 크기 그대로). 9:16 창에서는 비율을 지키면 아래 1/3이 비는 문제가 있었다.
   - 시안은 실제 앱 캡처(PrintWindow)에서 아이콘·버튼을 잘라 붙이고 실제 액자 PNG를 쓰면 "캔바 디자인과 다르다"는 지적이 없다. 액자 간격은 PNG 끝이 아니라 보이는 테두리(알파>60 bbox: 27,26 ~ 657,825 / 684×851) 기준으로 잰다.
-- **Canva 시안 절차 (빠른 방법)**: 실제 에셋(액자 PNG)으로 PIL 목업(1920×1080, 정중앙·영역 점선 표시)을 scratchpad에 그림 → `create-upload-url` → `curl -X POST -H "Content-Type: application/octet-stream" --data-binary @파일 <url>` → 받은 mediaId를 `create-design(references=[id], format "Presentation (16:9)")` → 15초 뒤부터 `get-create-design-async-job`으로 링크 받기. 약 5분. Canva AI로 처음부터 그리게 하면 실제 액자 모양과 달라진다.
+- **Canva 시안 절차 (빠른 방법, 2026-12-09 고침)**: 실제 에셋(액자 PNG·사용자 캡처)으로 PIL 목업(1920×1080, 제목 글자까지 이미지 안에)을 scratchpad에 그림 → `create-upload-url` → `curl -X POST -H "Content-Type: application/octet-stream" --data-binary @파일 <url>` → mediaId. **넣는 것은 `edit-design`으로**: `read-design(open_transaction:true, fields:[design_content, thumbnails])` → 페이지마다 기존 요소 `delete_element` + `insert_fill(page_id, asset_id, top 0, left 0, width 1920, height 1080)` → 돌려받은 썸네일이 내 PNG와 같은지 확인 → 사용자 승인 뒤 `commit`. 새 디자인이 필요하면 빈 디자인을 만든 뒤 같은 방법.
+  - **⚠ `create-design(references=…)`는 이미지를 그대로 넣지 않고 AI가 새로 그린다** (2026-12-09: 액자 대신 자동차 문 사진이 나와 사용자 "시안 전혀 다르다, 왜 현재 액자 형태로 안 하고 다른 모델로 적용하지"). 링크를 주기 전에 **반드시 썸네일을 보고** 내 이미지와 같은지 확인한다.
 - 첨부 이미지는 첫 메시지에 안 붙고 다음 메시지로 올 수 있다. 없으면 먼저 말하고, 오면 그 모양에 맞춘다.
 
 ### 유리 버튼 곡선 배치 시안 (2026-12-09 사용자 지시 "접는 아이콘 위치 좌하쪽으로, 펼치는 것은 좌하를 기준으로 타원 형태로 위·아래 이동, 캔바에서 시안 펼침·접힘 2장")
-- 만드는 법: `python tools/trip_frame/dock_mockup.py` (경로 상수 SRC = 사용자 화면 캡처, FRAME = 액자 PNG) → scratchpad에 `mock_closed.png`·`mock_open.png`(1920×1080, 왼쪽 창문 + 오른쪽 2.2배 확대) → 위 Canva 절차(업로드 2번, `create-design` references 2개 + outline 2장 "이미지 그대로 꽉 채우기").
+- 만드는 법 (2차, 사용자 "내가 첨부한 파일대로 위치 수정하고, 위치 수정된 액자 오른쪽 끝 중심으로 타원 형태로 펼쳤다 접었다"): `python tools/trip_frame/dock_mockup.py` (SRC = **사용자가 화살표를 그린 화면 캡처 26.png 그대로**, 570×707) → 현재 폴더에 `mock2_closed.png`·`mock2_open.png`(왼쪽 전체 화면 + 오른쪽 확대) → 위 Canva 절차(edit-design insert_fill). Canva 디자인 DAHdMzHrtWU 2장.
+  - 사용자 캡처 위에 그린다: 액자 PNG를 376×448로 (74,47)에 다시 덮어 예전 AD를 지우고, 빨간 화살표 픽셀(r>35, r>g·1.3, r>b·1.3, 5px 넓힘)은 '검은 배경+액자'로 바꾼다(3배 키운 뒤 지우면 테두리가 남는다 → 원본 크기에서 지움).
+  - 홈 위치는 캡처에서 직접 잰다: 아래 오른쪽 원 중심 (273,337), 반지름 146(밝기 단면에서 바깥 밝은 선 바로 안쪽 어두운 홈). 화살표 1 끝 = 원호 40° = 접힌 AD(28px, 70% 어둡게). 펼침 = 40°를 가운데로 위·아래 대칭(칸 간격 지름×1.12 ≈ 12.3°), 위→아래 AD · 🔇 · − · +, 캡슐이 원호를 따라 휨.
+  - 화살표 읽기: 캡처 영역을 4배 확대 + 10px 격자·좌표 글자로 그려(scratchpad arrow.png) 보고 좌표를 읽는다.
 - 곡선 = **유리 경로를 바깥으로 0.072×폭만큼 띄운 선**(측정한 홈: 유리 끝 0.829 → 홈 0.90). 오른쪽 곧은 구간(x = glassRight + off)과 아래 오른쪽 원(중심 (glassRight − bottomRadius, bottomCurveStartY), 반지름 bottomRadius + off). 그 선의 길이로 위치를 잰다: AD = 원호 38° 지점(좌하), 칸 간격 지름×1.12로 선을 따라 위로 🔇 · − · +.
 - 그리기 함정: PIL 두꺼운 `line(joint='curve')`를 반투명으로 그리면 마디마다 검은 빗금이 생긴다 → 1px마다 원을 찍어(불투명) 레이어 전체에 투명도. `−`는 맑은 고딕에 없어 네모로 나와 선으로 직접 그린다.
-- 사용자 확인 전이라 앱 코드는 바꾸지 않았다(시안 확정 뒤 GlassDock을 곡선 배치로).
+- 1차(유리 경로 +0.072×폭, AD 38°, 위로만 펼침)는 Canva에서 AI 그림으로 바뀌어 폐기. 사용자 확인 전이라 앱 코드는 바꾸지 않았다(시안 확정 뒤 GlassDock을 곡선 배치로).
 
 ### URL 모드 실제 확인 방법 (v1.18.0)
 - 설정 파일 `OneDrive\문서\FlowSettings\trip_background.json`을 scratchpad에 백업 → **Python `json.dump`로** `mode:url`, `urls:[짧은 mp4 2개(w3schools mov_bbb.mp4 10초, movie.mp4 12초)]` 저장(bash printf로 쓰면 경로 `\` 이스케이프가 깨져 JSON 읽기 실패 → 조용히 빈 값 → 하늘만 보임) → `run_app.py --skip-build` → PrintWindow 캡처(창 제목 `Flow v1.18.0`) → 재생 버튼(타이머 정지면 영상도 멈춤)을 PostMessage로 누르고 3초마다 캡처 → 토끼→곰→(검은 화면 약 1초)→토끼 확인 → 백업 되돌리기.
