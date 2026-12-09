@@ -8,6 +8,7 @@ import 'settings/transparency_slider.dart';
 import 'settings/focus_text_dialog.dart';
 import '../app_version.dart';
 import '../services/trip_background_settings.dart';
+import '../trip_url/url_list_dialog.dart';
 
 class SettingsDialog extends StatefulWidget {
   final int initialMaxSeconds;
@@ -167,17 +168,31 @@ class _SettingsDialogState extends State<SettingsDialog> {
 
               // 2026-12-07: PC 배경과 같은 구조. 고른 영상은 Trip 모드 비행기 창문 안에서 재생된다
               // v1.17.0: 폴더 = 폴더 안 영상 전부(이름순), 파일 = 고른 파일들(여러 개 가능)을 차례로 이어서 재생
-              _buildSection("TripView 영상 (Trip 모드 창문 안)", [
-                ElevatedButton.icon(key: const ValueKey('tripBgButton'), onPressed: _pickTripFiles, icon: const Icon(Icons.flight, size: 16), label: const Text("파일"), style: ElevatedButton.styleFrom(backgroundColor: Colors.blueGrey[700])),
+              // v1.18.0 사용자 지시 "영상설정 URL·파일 모드 2개, 선택해서 사용": 모드 선택 → 파일 모드는 파일·폴더,
+              // URL 모드는 URL 버튼('URL 링크 추가' 창, 한 줄에 주소 하나, 위→아래 차례로 연속 재생). 두 목록은 따로 기억.
+              Text("TripView 영상 (Trip 모드 창문 안)", style: const TextStyle(color: Colors.grey, fontSize: 11, fontWeight: FontWeight.bold)),
+              const SizedBox(height: 8),
+              Row(children: [
+                _tripModeChip('파일 모드', TripSource.file, Icons.movie_outlined, const ValueKey('tripModeFile')),
                 const SizedBox(width: 8),
-                ElevatedButton.icon(key: const ValueKey('tripFolderButton'), onPressed: _pickTripFolder, icon: const Icon(Icons.folder_open, size: 16), label: const Text("폴더"), style: ElevatedButton.styleFrom(backgroundColor: Colors.blueGrey[700])),
-                const SizedBox(width: 8),
-                if (!_trip.isEmpty) IconButton(icon: const Icon(Icons.delete_forever, color: Colors.redAccent, size: 20), onPressed: () => setState(() => _trip = TripBackground.none)),
+                _tripModeChip('URL 모드', TripSource.url, Icons.link, const ValueKey('tripModeUrl')),
                 const Spacer(),
                 _reflectBtn("여행배경 반영", () => widget.onApply(newTrip: _trip)),
               ]),
-              if (!_trip.isEmpty)
-                Padding(padding: const EdgeInsets.only(top: 0, bottom: 15), child: Text("✈ ${_trip.label}", key: const ValueKey('tripLabel'), style: const TextStyle(color: Colors.blueAccent, fontSize: 11))),
+              const SizedBox(height: 8),
+              Row(children: [
+                if (_trip.mode == TripSource.file) ...[
+                  ElevatedButton.icon(key: const ValueKey('tripBgButton'), onPressed: _pickTripFiles, icon: const Icon(Icons.flight, size: 16), label: const Text("파일"), style: ElevatedButton.styleFrom(backgroundColor: Colors.blueGrey[700])),
+                  const SizedBox(width: 8),
+                  ElevatedButton.icon(key: const ValueKey('tripFolderButton'), onPressed: _pickTripFolder, icon: const Icon(Icons.folder_open, size: 16), label: const Text("폴더"), style: ElevatedButton.styleFrom(backgroundColor: Colors.blueGrey[700])),
+                ] else
+                  ElevatedButton.icon(key: const ValueKey('tripUrlButton'), onPressed: _editTripUrls, icon: const Icon(Icons.add_link, size: 16), label: const Text("URL"), style: ElevatedButton.styleFrom(backgroundColor: Colors.blueGrey[700])),
+                const SizedBox(width: 8),
+                if (_tripModeHasValue) IconButton(tooltip: '지우기', icon: const Icon(Icons.delete_forever, color: Colors.redAccent, size: 20), onPressed: _clearTripMode),
+              ]),
+              if (_tripModeHasValue)
+                Padding(padding: const EdgeInsets.only(top: 4), child: Text("✈ ${_trip.label}", key: const ValueKey('tripLabel'), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.blueAccent, fontSize: 11))),
+              const SizedBox(height: 25),
 
               _buildSection("카운터 단축키 설정", [
                 Expanded(child: GestureDetector(
@@ -256,6 +271,31 @@ class _SettingsDialogState extends State<SettingsDialog> {
     if (path != null && mounted) setState(() => _bgVideoPath = path);
   }
 
+  bool get _tripModeHasValue => _trip.mode == TripSource.url
+      ? _trip.urls.isNotEmpty
+      : (_trip.folder.isNotEmpty || _trip.files.isNotEmpty);
+
+  Widget _tripModeChip(String label, TripSource mode, IconData icon, Key key) => ChoiceChip(
+        key: key,
+        avatar: Icon(icon, size: 16, color: _trip.mode == mode ? Colors.white : Colors.white54),
+        label: Text(label, style: TextStyle(fontSize: 12, color: _trip.mode == mode ? Colors.white : Colors.white70)),
+        selected: _trip.mode == mode,
+        showCheckmark: false,
+        selectedColor: Colors.blueAccent.withValues(alpha: 0.35),
+        backgroundColor: Colors.white10,
+        onSelected: (_) => setState(() => _trip = _trip.copyWith(mode: mode)),
+      );
+
+  /// 지금 모드의 목록만 지운다 (다른 모드 목록은 그대로)
+  void _clearTripMode() => setState(() => _trip = _trip.mode == TripSource.url
+      ? _trip.copyWith(urls: const [])
+      : _trip.copyWith(folder: '', files: const []));
+
+  Future<void> _editTripUrls() async {
+    final urls = await UrlListDialog.show(context, _trip.urls);
+    if (urls != null && mounted) setState(() => _trip = _trip.copyWith(mode: TripSource.url, urls: urls));
+  }
+
   // 여러 파일을 고를 수 있다. 영상이 커서 복사하지 않고 원래 경로를 그대로 쓴다(폴더도 같음).
   Future<void> _pickTripFiles() async {
     final result = await FilePicker.platform.pickFiles(
@@ -264,11 +304,11 @@ class _SettingsDialogState extends State<SettingsDialog> {
       allowedExtensions: [for (final e in TripBackground.videoExtensions) e.substring(1)],
     );
     final paths = result?.files.map((f) => f.path).whereType<String>().toList() ?? const <String>[];
-    if (paths.isNotEmpty && mounted) setState(() => _trip = TripBackground(files: paths));
+    if (paths.isNotEmpty && mounted) setState(() => _trip = _trip.copyWith(mode: TripSource.file, folder: '', files: paths));
   }
 
   Future<void> _pickTripFolder() async {
     final dir = await FilePicker.platform.getDirectoryPath(dialogTitle: '여행배경 영상 폴더');
-    if (dir != null && mounted) setState(() => _trip = TripBackground(folder: dir));
+    if (dir != null && mounted) setState(() => _trip = _trip.copyWith(mode: TripSource.file, folder: dir, files: const []));
   }
 }

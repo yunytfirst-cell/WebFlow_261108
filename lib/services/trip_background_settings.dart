@@ -8,12 +8,38 @@ import 'package:path_provider/path_provider.dart';
 /// v1.17.0 사용자 지시 "폴더만 설정하면 폴더 안의 모든 동영상을 연속해서, 파일 선택이면 선택한 파일만 연속해서".
 /// [folder]가 있으면 폴더 안 영상 전부(이름순, 하위 폴더 제외), 없으면 [files]를 고른 순서대로.
 /// 마지막 영상이 끝나면 처음으로 돌아간다(1개면 반복).
+/// v1.18.0 사용자 지시 "영상설정 URL·파일 모드 2개, 선택해서 사용": [mode]가 [TripSource.url]이면
+/// [urls](위→아래 순서)를 lib/trip_url/의 TripUrlWindow가 재생한다. 파일 목록과 URL 목록은 따로 기억한다.
+enum TripSource { file, url }
+
 @immutable
 class TripBackground {
   final String folder;
   final List<String> files;
+  final TripSource mode;
+  final List<String> urls;
 
-  const TripBackground({this.folder = '', this.files = const []});
+  const TripBackground({
+    this.folder = '',
+    this.files = const [],
+    this.mode = TripSource.file,
+    this.urls = const [],
+  });
+
+  /// URL 모드이고 주소가 있으면 URL로 재생
+  bool get useUrl => mode == TripSource.url && urls.isNotEmpty;
+
+  TripBackground copyWith({
+    String? folder,
+    List<String>? files,
+    TripSource? mode,
+    List<String>? urls,
+  }) => TripBackground(
+    folder: folder ?? this.folder,
+    files: files ?? this.files,
+    mode: mode ?? this.mode,
+    urls: urls ?? this.urls,
+  );
 
   static const TripBackground none = TripBackground();
 
@@ -29,7 +55,7 @@ class TripBackground {
   static bool isVideo(String path) =>
       videoExtensions.contains(p.extension(path).toLowerCase());
 
-  bool get isEmpty => folder.isEmpty && files.isEmpty;
+  bool get isEmpty => folder.isEmpty && files.isEmpty && urls.isEmpty;
 
   /// 지금 재생할 영상 경로 목록. 폴더는 부를 때마다 다시 읽는다(영상을 넣고 빼도 반영).
   List<String> playlist() {
@@ -61,6 +87,10 @@ class TripBackground {
 
   /// 설정 창에 보일 한 줄
   String get label {
+    if (mode == TripSource.url) {
+      if (urls.isEmpty) return 'URL 없음';
+      return urls.length == 1 ? urls.first : '${urls.first} 외 ${urls.length - 1}개';
+    }
     if (folder.isNotEmpty) return '폴더: ${p.basename(folder)}';
     if (files.isEmpty) return '';
     final first = p.basename(files.first);
@@ -71,10 +101,13 @@ class TripBackground {
   bool operator ==(Object other) =>
       other is TripBackground &&
       other.folder == folder &&
-      listEquals(other.files, files);
+      listEquals(other.files, files) &&
+      other.mode == mode &&
+      listEquals(other.urls, urls);
 
   @override
-  int get hashCode => Object.hash(folder, Object.hashAll(files));
+  int get hashCode =>
+      Object.hash(folder, Object.hashAll(files), mode, Object.hashAll(urls));
 }
 
 /// [TripBackground]를 문서 폴더의 FlowSettings/trip_background.json에 저장한다. 없거나 깨졌으면 빈 값.
@@ -85,6 +118,8 @@ class TripBackgroundSettings {
   static const String pathKey = 'videoPath'; // 예전 한 파일 (읽기만)
   static const String folderKey = 'folder';
   static const String filesKey = 'files';
+  static const String modeKey = 'mode'; // 'file' | 'url' (v1.18.0, 없으면 file)
+  static const String urlsKey = 'urls';
 
   /// 테스트에서 저장 위치를 바꿀 때 쓴다.
   static Directory? overrideDirectory;
@@ -105,7 +140,12 @@ class TripBackgroundSettings {
       final folder = data[folderKey];
       final files = data[filesKey];
       final legacy = data[pathKey];
+      final urls = data[urlsKey];
       return TripBackground(
+        mode: data[modeKey] == TripSource.url.name
+            ? TripSource.url
+            : TripSource.file,
+        urls: urls is List ? urls.whereType<String>().toList() : const [],
         folder: folder is String ? folder : '',
         files: files is List
             ? files.whereType<String>().toList()
@@ -121,7 +161,12 @@ class TripBackgroundSettings {
     try {
       final file = await _file();
       await file.writeAsString(
-        jsonEncode({folderKey: value.folder, filesKey: value.files}),
+        jsonEncode({
+          folderKey: value.folder,
+          filesKey: value.files,
+          modeKey: value.mode.name,
+          urlsKey: value.urls,
+        }),
       );
     } catch (e) {
       debugPrint('여행배경 설정 저장 에러: $e');

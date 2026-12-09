@@ -1,0 +1,147 @@
+import 'dart:io';
+
+import 'package:flow/services/trip_background_settings.dart';
+import 'package:flow/trip_url/glass_dock.dart';
+import 'package:flow/trip_url/trip_url_scripts.dart';
+import 'package:flow/widgets/settings_dialog.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+/// Trip URL 모드 (v1.18.0, 2026-12-09 사용자 지시 "설정에 영상 URL·파일 모드 2개, 선택해서 사용,
+/// URL 링크 추가 창에 위에서 밑으로 적으면 순서대로 연속 재생, 코드는 완전 독립").
+/// WebView2 화면(TripUrlWindow)은 테스트에서 띄울 수 없어 설정·저장·스크립트·버튼 묶음만 본다.
+void main() {
+  test('URL 링크 추가 글: 한 줄에 하나, 빈 줄·# 줄 건너뜀, 위→아래 순서', () {
+    expect(
+      TripUrlScripts.parseLines(' https://a.com/1 \r\n\n# 메모\nhttps://youtu.be/abcdefghijk\n'),
+      ['https://a.com/1', 'https://youtu.be/abcdefghijk'],
+    );
+  });
+
+  test('유튜브 주소는 시청 페이지로, 영상 파일 주소는 video 한 장 HTML로', () {
+    final y = TripUrlScripts.resolve('https://youtu.be/abcdefghijk');
+    expect(y, isA<WebPage>());
+    expect((y as WebPage).url, 'https://www.youtube.com/watch?v=abcdefghijk');
+    expect(TripUrlScripts.resolve('https://x.com/a.mp4'), isA<DirectVideo>());
+  });
+
+  test('연속 재생 스크립트: 반복·멈춤·끝 표시·광고 자동 건너뛰기', () {
+    expect(TripUrlScripts.loopScript(true), contains('__tripLoop=true'));
+    expect(TripUrlScripts.pauseScript(true), contains('v.pause()'));
+    expect(TripUrlScripts.coverScript, contains('window.__tripLoop'));
+    expect(TripUrlScripts.coverScript, contains('window.__tripEnded = true'));
+    expect(TripUrlScripts.coverScript, contains('window.__tripPaused'));
+    expect(TripUrlScripts.stateScript, contains("'END'"));
+    expect(TripUrlScripts.autoSkipScript, contains('v.currentTime = v.duration'));
+    expect(TripUrlScripts.autoSkipScript, isNot(contains(r'$')));
+  });
+
+  test('저장·불러오기: 모드·URL 목록, 예전 파일(모드 없음)은 파일 모드', () async {
+    final dir = await Directory.systemTemp.createTemp('trip_url_');
+    TripBackgroundSettings.overrideDirectory = dir;
+    const v = TripBackground(
+      files: ['C:/a.mp4'],
+      mode: TripSource.url,
+      urls: ['https://youtu.be/abcdefghijk', 'https://x.com/b.mp4'],
+    );
+    await TripBackgroundSettings.save(v);
+    expect(await TripBackgroundSettings.load(), v);
+    expect(v.useUrl, isTrue);
+    expect(v.label, 'https://youtu.be/abcdefghijk 외 1개');
+    expect(v.copyWith(mode: TripSource.file).useUrl, isFalse);
+    File('${dir.path}/FlowSettings/trip_background.json')
+        .writeAsStringSync('{"folder":"","files":["C:/old.mp4"]}');
+    final old = await TripBackgroundSettings.load();
+    expect(old.mode, TripSource.file);
+    expect(old.files, ['C:/old.mp4']);
+    expect(old.urls, isEmpty);
+    TripBackgroundSettings.overrideDirectory = null;
+    await dir.delete(recursive: true);
+  });
+
+  testWidgets('설정: 파일 모드 ↔ URL 모드, URL 버튼 → 링크 추가 창 → 반영하면 URL 목록', (tester) async {
+    tester.view.physicalSize = const Size(1200, 1600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    TripBackground? applied;
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: SettingsDialog(
+          initialMaxSeconds: 3600,
+          initialGlowMessage: '',
+          initialIsAlarmOn: true,
+          initialBgVideoPath: '',
+          initialPlaybackSpeed: 1.0,
+          initialBgOpacity: 1.0,
+          initialUiOpacity: 1.0,
+          initialTargetKey: null,
+          initialTrip: const TripBackground(files: ['C:/x/sky.mp4']),
+          onApply: ({newSeconds, newMessage, newAlarm, newPath, newSpeed,
+              newBgOpacity, newUiOpacity, newKey, newFocusMode, newTrip}) {
+            if (newTrip != null) applied = newTrip;
+          },
+        ),
+      ),
+    ));
+    // 파일 모드: 파일·폴더 버튼
+    expect(find.byKey(const ValueKey('tripBgButton')), findsOneWidget);
+    expect(find.byKey(const ValueKey('tripUrlButton')), findsNothing);
+    // URL 모드로
+    await tester.ensureVisible(find.byKey(const ValueKey('tripModeUrl')));
+    await tester.tap(find.byKey(const ValueKey('tripModeUrl')));
+    await tester.pump();
+    expect(find.byKey(const ValueKey('tripBgButton')), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('tripUrlButton')));
+    await tester.pumpAndSettle();
+    expect(find.text('URL 링크 추가'), findsOneWidget);
+    expect(find.byKey(const ValueKey('tripUrlLogin')), findsOneWidget);
+    await tester.enterText(
+      find.byKey(const ValueKey('tripUrlText')),
+      'https://youtu.be/abcdefghijk\n\nhttps://x.com/b.mp4',
+    );
+    await tester.pump();
+    expect(find.text('주소 2개'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('tripUrlOk')));
+    await tester.pumpAndSettle();
+    expect(find.text('✈ https://youtu.be/abcdefghijk 외 1개'), findsOneWidget);
+    await tester.tap(find.text('여행배경 반영'));
+    expect(applied?.mode, TripSource.url);
+    expect(applied?.urls, ['https://youtu.be/abcdefghijk', 'https://x.com/b.mp4']);
+    expect(applied?.files, ['C:/x/sky.mp4'], reason: '파일 목록은 그대로 기억');
+    // 파일 모드로 돌아가면 파일 이름이 다시 보인다
+    await tester.tap(find.byKey(const ValueKey('tripModeFile')));
+    await tester.pump();
+    expect(find.text('✈ sky.mp4'), findsOneWidget);
+  });
+
+  testWidgets('유리 버튼 묶음: 접히면 AD만, 펼치면 + · − · 소리', (t) async {
+    var open = false;
+    await t.pumpWidget(MaterialApp(
+      home: StatefulBuilder(
+        builder: (c, set) => Center(
+          child: GlassDock(
+            size: 24,
+            expanded: open,
+            anchor: GlassDockItem(
+              key: const ValueKey('ad'),
+              tooltip: 'ad',
+              icon: const Text('AD'),
+              onTap: () => set(() => open = !open),
+            ),
+            items: const [
+              GlassDockItem(key: ValueKey('in'), tooltip: 'in', icon: Icon(Icons.add)),
+              GlassDockItem(key: ValueKey('out'), tooltip: 'out', icon: Icon(Icons.remove)),
+            ],
+          ),
+        ),
+      ),
+    ));
+    expect(find.byKey(const ValueKey('in')), findsNothing);
+    await t.tap(find.byKey(const ValueKey('ad')));
+    await t.pumpAndSettle();
+    expect(find.byKey(const ValueKey('in')), findsOneWidget);
+    await t.tap(find.byKey(const ValueKey('ad')));
+    await t.pumpAndSettle();
+    expect(find.byKey(const ValueKey('in')), findsNothing);
+  });
+}

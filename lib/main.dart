@@ -1174,6 +1174,9 @@ class _MainAreaState extends State<MainArea> with WindowListener {
             if (_currentMode == DisplayMode.trip) {
               return TripModeView(
                 videoPaths: _tripPlaylist,
+                urls: _tripBackground.useUrl
+                    ? _tripBackground.urls
+                    : const [],
                 reloadToken: _videoReloadToken,
                 playing: isRunning,
                 restartToken: _videoRestartToken,

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../trip_url/trip_url_window.dart';
 import 'trip_window.dart';
 
 /// Trip 모드 (2026-12-07): 가운데에 비행기 창문(TripWindow)만 둔다.
@@ -7,6 +8,9 @@ import 'trip_window.dart';
 class TripModeView extends StatelessWidget {
   /// 차례로 이어서 재생할 영상 경로들 (v1.17.0)
   final List<String> videoPaths;
+
+  /// URL 모드 주소들 (v1.18.0). 비어 있지 않으면 파일 대신 lib/trip_url/ TripUrlWindow로 재생
+  final List<String> urls;
   final int reloadToken;
   final bool playing;
   final int restartToken;
@@ -16,6 +20,7 @@ class TripModeView extends StatelessWidget {
   const TripModeView({
     super.key,
     required this.videoPaths,
+    this.urls = const [],
     this.reloadToken = 0,
     this.playing = true,
     this.restartToken = 0,
@@ -42,13 +47,19 @@ class TripModeView extends StatelessWidget {
           child: Center(
             child: GestureDetector(
               onTap: onIncrement,
-              child: TripWindow(
-                videoPaths: videoPaths,
-                reloadToken: reloadToken,
-                playing: playing,
-                restartToken: restartToken,
-                width: windowWidthFor(constraints.biggest),
-              ),
+              child: urls.isNotEmpty
+                  ? TripUrlWindow(
+                      urls: urls,
+                      playing: playing,
+                      width: windowWidthFor(constraints.biggest),
+                    )
+                  : TripWindow(
+                      videoPaths: videoPaths,
+                      reloadToken: reloadToken,
+                      playing: playing,
+                      restartToken: restartToken,
+                      width: windowWidthFor(constraints.biggest),
+                    ),
             ),
           ),
         );

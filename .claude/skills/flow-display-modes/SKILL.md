@@ -54,7 +54,17 @@ main.dart에서 trip은 `switch` 앞에서 `TripModeView`로 먼저 돌려준다
 - 영상 재생기는 **TripWindow가 직접 만들고 dispose**한다. main.dart의 PC배경 재생기와는 따로 있고, Trip 모드가 아니면 재생하지 않는다(실행 속도). 경로가 바뀌면 `didUpdateWidget`에서 다시 불러온다.
 
 ## URL 영상 시험 (별도 앱, 2026-12-09)
-- 사용자 지시 "원하는 영상 URL을 창 모양으로 재생하는 작업 별도 앱 프로젝트로 테스트" → `../trip_url_test` (WebView2 `webview_windows`, 창문 모양 ClipPath + 액자 PNG). 진행 상황·시험 결과는 그 프로젝트의 `.claude/skills/trip-url-test/SKILL.md`. Flow에는 아직 넣지 않았다.
+- 사용자 지시 "원하는 영상 URL을 창 모양으로 재생하는 작업 별도 앱 프로젝트로 테스트" → `../trip_url_test` (WebView2 `webview_windows`, 창문 모양 ClipPath + 액자 PNG). 시험 결과는 그 프로젝트의 `.claude/skills/trip-url-test/SKILL.md`. **v1.18.0에서 Flow에 넣었다(아래 'URL 모드'). 새 기능은 시험 앱에서 먼저 시험한 뒤 `lib/trip_url/`로 옮긴다.**
+
+## URL 모드 (v1.18.0, 2026-12-09 사용자 지시 "설정에 영상설정 URL·파일 모드 2개, 선택해서 사용, 코드 완전 독립, url 링크 추가 창에 위→아래로 적으면 순서대로 연속 재생")
+- **코드 독립**: `lib/trip_url/` — `trip_url_scripts.dart`(`TripUrlScripts`: 주소 해석 `resolve`, 가림 `coverScript`, 광고 `autoSkipScript`·`skipClick`, `zoomScript`, `soundScript`, 연속 재생 `loopScript`·`pauseScript`·`stateScript`, `parseLines`), `trip_url_window.dart`(`TripUrlWindow`), `glass_dock.dart`(유리 버튼 묶음), `url_list_dialog.dart`('URL 링크 추가' 창 + 로그인 창). 파일 재생(`TripWindow`, video_player)은 건드리지 않고, 액자 그림·유리 경로(`TripWindow.frameAsset`·`glassPath`·`aspectRatio`·하늘 색)만 가져다 쓴다. 시험 앱 코드에서 옮김(`VideoUrl` → `TripUrlScripts`).
+- 연결: `TripModeView(urls:)`가 비어 있지 않으면 `TripUrlWindow`, 아니면 `TripWindow`. main은 `_tripBackground.useUrl ? urls : []`를 넘긴다. onApply 인자는 그대로(`newTrip`).
+- 값: `TripBackground`에 `mode`(`TripSource.file|url`)·`urls` 추가, `copyWith`. `useUrl` = URL 모드이고 주소가 있을 때. 저장 JSON에 `"mode":"file|url"`, `"urls":[...]` 추가(없으면 파일 모드·빈 목록 → 예전 파일 그대로 읽힘). label: URL 모드면 `첫 주소 외 N개`.
+- 설정 칸: 제목 아래 줄 `[파일 모드](key tripModeFile) [URL 모드](tripModeUrl)` ChoiceChip + `여행배경 반영` → 다음 줄 파일 모드면 `파일`·`폴더`, URL 모드면 `URL`(key tripUrlButton, add_link) → 지우기(지금 모드 목록만) → `✈ label`. 파일·폴더를 고르면 파일 모드, URL 창에서 확인하면 URL 모드로 바뀐다. 두 목록은 따로 기억.
+- 'URL 링크 추가' 창(`UrlListDialog.show`): 여러 줄 입력(key tripUrlText), 한 줄에 주소 하나, 빈 줄·`#` 줄 건너뜀, `주소 N개`(tripUrlCount), `유튜브 로그인`(tripUrlLogin: 큰 창에 Google 로그인 → youtube, Flow의 WebView2 저장 폴더에 남음 — 시험 앱과 따로라 Flow에서 처음 한 번 로그인), 취소/확인(tripUrlOk).
+- 재생(`TripUrlWindow`): 주소마다 `loadUrl`(영상 파일 주소는 video 한 장 HTML) → 열리면 loop(주소 1개면 true)·pause(타이머 정지면 true)·자동 건너뛰기·가림·확대·소리 스크립트. 1초마다 `stateScript` → `AD`면 AD 밝게, `END`(영상 `ended` 이벤트, 광고 아님)면 다음 주소(마지막 뒤 0번). `playing`이 바뀌면 `pauseScript`. 웹 화면은 `IgnorePointer`, 액자 그림이 눌림을 받아 Trip 카운트가 그대로 오른다. WebView2를 못 열면 하늘 그라데이션.
+- 유리 버튼 묶음은 URL 모드에만(사용자 선택). 규격·움직임은 시험 앱 skill과 같다: 액자 대비 `dockCenterXRatio 0.88`, `dockBottomRatio 0.12`, 지름 = `GlassDock.sizeFor` (= ControlColumn.iconSizeFor), 펼침 520ms·접힘 360ms 4단계(물방울 → 알약 → 흰 점 → 아이콘).
+- 테스트 `test/trip_url_test.dart`: parseLines, resolve, 스크립트 내용, 저장·예전 형식, 설정 모드 전환 → URL 창 → 반영 값(파일 목록 유지), 유리 묶음 펼치기·접기. WebView2 화면 자체는 테스트에서 띄우지 않는다.
 
 ## 설정 '여행배경' (settings_dialog.dart)
 - PC 배경 칸 바로 아래 `TripView 영상 (Trip 모드 창문 안)` 칸 (v1.17.0 사용자 지시 "폴더만 설정하면 폴더 안의 모든 동영상을 연속해서, 파일 선택이면 선택한 파일만 연속해서"): `파일` 버튼(key `tripBgButton`, 비행기 아이콘, **여러 개 선택**) → `폴더` 버튼(key `tripFolderButton`, `getDirectoryPath`) → 휴지통(설정 있을 때) → `여행배경 반영`. 아래에 `✈ ${label}`(key `tripLabel`: `폴더: 이름` / `a.mp4` / `a.mp4 외 N개`).
