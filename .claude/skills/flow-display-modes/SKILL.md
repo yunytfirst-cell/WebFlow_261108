@@ -53,6 +53,9 @@ main.dart에서 trip은 `switch` 앞에서 `TripModeView`로 먼저 돌려준다
 - 다른 모니터로 옮기면 영상이 멈추는 문제 때문에 `reloadToken`이 바뀌면 재생기를 새로 만들어 보던 위치부터 잇는다(`flow-window`의 '멀티 모니터' 절).
 - 영상 재생기는 **TripWindow가 직접 만들고 dispose**한다. main.dart의 PC배경 재생기와는 따로 있고, Trip 모드가 아니면 재생하지 않는다(실행 속도). 경로가 바뀌면 `didUpdateWidget`에서 다시 불러온다.
 
+## URL 영상 시험 (별도 앱, 2026-12-09)
+- 사용자 지시 "원하는 영상 URL을 창 모양으로 재생하는 작업 별도 앱 프로젝트로 테스트" → `../trip_url_test` (WebView2 `webview_windows`, 창문 모양 ClipPath + 액자 PNG). 진행 상황·시험 결과는 그 프로젝트의 `.claude/skills/trip-url-test/SKILL.md`. Flow에는 아직 넣지 않았다.
+
 ## 설정 '여행배경' (settings_dialog.dart)
 - PC 배경 칸 바로 아래 `TripView 영상 (Trip 모드 창문 안)` 칸 (v1.17.0 사용자 지시 "폴더만 설정하면 폴더 안의 모든 동영상을 연속해서, 파일 선택이면 선택한 파일만 연속해서"): `파일` 버튼(key `tripBgButton`, 비행기 아이콘, **여러 개 선택**) → `폴더` 버튼(key `tripFolderButton`, `getDirectoryPath`) → 휴지통(설정 있을 때) → `여행배경 반영`. 아래에 `✈ ${label}`(key `tripLabel`: `폴더: 이름` / `a.mp4` / `a.mp4 외 N개`).
 - 값 = `TripBackground(folder, files)` (`lib/services/trip_background_settings.dart`). 폴더가 있으면 `playlist()` = 폴더 바로 안 영상(mp4·mov·avi·wmv·mkv, 대소문자 무시) **이름순**, 하위 폴더 제외, 부를 때마다 다시 읽음. 아니면 files를 고른 순서대로. 정할 것 기본값(사용자에게 알림): 이름순, 끝나면 처음으로, 하위 폴더 제외.
