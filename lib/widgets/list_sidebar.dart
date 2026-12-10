@@ -214,62 +214,30 @@ class _ListSidebarState<T extends ListSidebarItem>
 
   /// 선택 항목 테두리 불투명도
   static const double selectBorderAlpha = 0.6;
-  static const Duration selectScrollDuration = Duration(milliseconds: 150);
 
-  // 목록 전체 키보드 포커스 (접힌 항목을 ↑↓로 골랐을 때 여기로 포커스를 둔다)
+  // 목록 전체 키보드 포커스 (방향키를 받아 리스트 밖으로 나가지 않게 한다)
   final FocusNode _listFocus = FocusNode(debugLabel: 'listSidebarItems');
 
-  // v1.17.0 사용자 지시 "키보드 상하 화살표로 선택된 항목이 위/아래로 움직인다"(선택: 선택만 이동, 순서는 그대로).
-  // 목록 안(항목 입력칸 포함)에 포커스가 있을 때 ↑↓는 커서 이동 대신 선택 항목을 이웃 항목으로 옮긴다.
+  static final Set<LogicalKeyboardKey> _arrowKeys = {
+    LogicalKeyboardKey.arrowUp,
+    LogicalKeyboardKey.arrowDown,
+    LogicalKeyboardKey.arrowLeft,
+    LogicalKeyboardKey.arrowRight,
+  };
+
+  // v1.18.6 사용자 지시 "작성된 리스트 박스 안 글자 위치를 키보드 상하좌우로 자유롭게 이동, 키보드로 다른 리스트 이동은
+  // 하지 말아라" + 답 "글에서 좌우상하 이동키를 사용할 수 있게": 방향키는 쓰는 항목 글 안에서만 커서를 옮긴다
+  // (글 입력칸이면 ignored → TextField가 처리. 맨 위·아래 줄에서도 다른 항목으로 가지 않는다).
+  // 글 입력칸이 아닌 곳(접힌 항목·목록)에서는 앱의 방향 포커스 이동으로 리스트 밖에 나가지 않게 막는다.
+  // (v1.17.0 "↑↓로 선택 항목을 이웃 항목으로"는 이 지시로 없앴다)
   KeyEventResult _onListKey(FocusNode node, KeyEvent event) {
     if (event is! KeyDownEvent && event is! KeyRepeatEvent) {
       return KeyEventResult.ignored;
     }
-    final key = event.logicalKey;
-    // v1.18.4 사용자 지시 "키보드 상하좌우 이동 시 리스트 박스 안에서만": ←→는 항목 글 안에서는 커서 이동,
-    // 글 입력칸이 아닌 곳(접힌 항목 등)에서는 앱의 방향 포커스 이동으로 리스트 밖에 나가지 않게 여기서 막는다.
-    if (key == LogicalKeyboardKey.arrowLeft ||
-        key == LogicalKeyboardKey.arrowRight) {
-      final primary = FocusManager.instance.primaryFocus;
-      final inText = _items.any((x) => identical(x.focusNode, primary));
-      return inText ? KeyEventResult.ignored : KeyEventResult.handled;
-    }
-    final step = key == LogicalKeyboardKey.arrowUp
-        ? -1
-        : key == LogicalKeyboardKey.arrowDown
-        ? 1
-        : 0;
-    if (step == 0 || _numberEditIndex != null) return KeyEventResult.ignored;
-    final current = _items.indexWhere((x) => identical(x, _styleTarget));
-    final next = current < 0
-        ? (step > 0 ? 0 : _items.length - 1)
-        : current + step;
-    if (next < 0 || next >= _items.length) return KeyEventResult.handled;
-    _selectItem(_items[next], down: step > 0);
-    return KeyEventResult.handled;
-  }
-
-  // 항목을 선택하고 그 입력칸(접혀 있으면 목록)에 포커스를 준 뒤 보이게 스크롤한다
-  void _selectItem(T item, {required bool down}) {
-    setState(() => _styleTarget = item);
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      final ctx = item.focusNode.context;
-      if (!item.collapsed && ctx != null) {
-        item.focusNode.requestFocus();
-      } else {
-        _listFocus.requestFocus();
-      }
-      if (ctx != null && ctx.mounted) {
-        Scrollable.ensureVisible(
-          ctx,
-          duration: selectScrollDuration,
-          alignmentPolicy: down
-              ? ScrollPositionAlignmentPolicy.keepVisibleAtEnd
-              : ScrollPositionAlignmentPolicy.keepVisibleAtStart,
-        );
-      }
-    });
+    if (!_arrowKeys.contains(event.logicalKey)) return KeyEventResult.ignored;
+    final primary = FocusManager.instance.primaryFocus;
+    final inText = _items.any((x) => identical(x.focusNode, primary));
+    return inText ? KeyEventResult.ignored : KeyEventResult.handled;
   }
 
   // 2026-11-24 사용자 지시 "텍스트 및 아이콘 오토레이아웃": 사이드바 폭에 따라 글자·아이콘 크기를 함께 줄인다.

@@ -736,10 +736,11 @@ void main() {
 
   // v1.17.0 사용자 지시: 1) 선택 테두리 색을 두 리스트가 서로 바꿈(끝장 주황 / 알아차림 파랑)
   // 2) 키보드 ↑↓로 선택 항목이 위/아래로 옮겨간다(순서는 그대로, 마우스는 선택만)
-  testWidgets('두 리스트: 선택 테두리는 상대 리스트 색, ↑↓로 선택이 이웃 항목으로 옮겨간다', (tester) async {
+  testWidgets('두 리스트: 선택 테두리는 상대 리스트 색, 방향키는 그 항목 글 안에서만 커서 이동 (v1.18.6)', (tester) async {
     setWide(tester);
     for (final goal in [true, false]) {
-      final texts = ['하나', '둘', '셋'];
+      const two = '둘\n둘째 줄';
+      final texts = ['하나', two, '셋'];
       await tester.pumpWidget(
         goal
             ? goalSidebar([for (final t in texts) GoalItem(text: t)])
@@ -777,46 +778,58 @@ void main() {
           .hasFocus;
 
       // 마우스로 누르면 그 항목만 선택 (상대 리스트 색 테두리)
-      await tester.tap(find.widgetWithText(TextField, '둘'));
+      await tester.tap(find.widgetWithText(TextField, two));
       await tester.pump();
-      expect(selected(), '둘');
+      expect(selected(), two);
       expect(
-        borderOf('둘'),
+        borderOf(two),
         spec.selectAccent.withValues(alpha: 0.6),
         reason: goal ? '끝장' : '알아차림',
       );
 
-      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
-      await tester.pumpAndSettle();
-      expect(selected(), '셋');
-      expect(focused('셋'), isTrue);
-      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown); // 맨 아래에서는 그대로
-      await tester.pumpAndSettle();
-      expect(selected(), '셋');
-      await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
-      await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
-      await tester.pumpAndSettle();
-      expect(selected(), '하나');
-      expect(focused('하나'), isTrue);
-      // v1.18.4 사용자 지시 "키보드 상하좌우 이동 시 리스트 박스 안에서만": ←→를 글 끝까지 넘게 눌러도
-      // 포커스가 리스트 밖으로 나가지 않는다
-      for (final k in [
-        ...List.filled(5, LogicalKeyboardKey.arrowLeft),
-        ...List.filled(5, LogicalKeyboardKey.arrowRight),
-      ]) {
-        await tester.sendKeyEvent(k);
+      // v1.18.6 사용자 지시 "글자 위치를 키보드 상하좌우로 자유롭게, 다른 리스트 이동은 하지 말아라":
+      // ↑↓←→는 그 항목 글 안 커서만 옮기고, 끝까지 넘게 눌러도 다른 항목·리스트 밖으로 가지 않는다
+      final ctrl = tester
+          .widget<TextField>(find.widgetWithText(TextField, two))
+          .controller!;
+      int caret() => ctrl.selection.baseOffset;
+      Future<void> press(LogicalKeyboardKey k, int n) async {
+        for (var i = 0; i < n; i++) {
+          await tester.sendKeyEvent(k);
+        }
+        await tester.pumpAndSettle();
       }
-      await tester.pumpAndSettle();
-      expect(focused('하나'), isTrue, reason: '←→ 뒤에도 리스트 안');
-      // 접힌 항목처럼 목록 자체에 포커스가 있을 때도 ←→는 밖으로 나가지 않는다
+
+      await press(LogicalKeyboardKey.arrowUp, 4);
+      expect(caret(), lessThanOrEqualTo(1), reason: '↑ = 첫 줄');
+      expect(selected(), two);
+      expect(focused(two), isTrue);
+      await press(LogicalKeyboardKey.arrowDown, 4);
+      expect(caret(), greaterThan(2), reason: '↓ = 둘째 줄');
+      expect(selected(), two, reason: '↓로 다음 항목으로 가지 않는다');
+      expect(focused(two), isTrue);
+      await press(LogicalKeyboardKey.arrowRight, 20);
+      expect(caret(), two.length);
+      await press(LogicalKeyboardKey.arrowLeft, 2);
+      expect(caret(), two.length - 2, reason: '← = 글 안 한 칸씩');
+      await press(LogicalKeyboardKey.arrowLeft, 20);
+      expect(caret(), 0);
+      expect(focused(two), isTrue, reason: '방향키 뒤에도 같은 항목 글 안');
+      // 접힌 항목처럼 목록 자체에 포커스가 있을 때 방향키는 아무 데도 가지 않는다
       final listFocus = Focus.of(
         tester.element(find.widgetWithText(TextField, '하나')),
       );
       listFocus.requestFocus();
       await tester.pump();
       final before = FocusManager.instance.primaryFocus;
-      await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
-      await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+      for (final k in [
+        LogicalKeyboardKey.arrowRight,
+        LogicalKeyboardKey.arrowLeft,
+        LogicalKeyboardKey.arrowUp,
+        LogicalKeyboardKey.arrowDown,
+      ]) {
+        await tester.sendKeyEvent(k);
+      }
       await tester.pump();
       expect(FocusManager.instance.primaryFocus, before);
       // v1.18.4 사용자 지시 "선택된 리스트 배경은 선택된 외곽 테두리 컬러로 투명 배경": 선택 항목만 그 색 배경
@@ -836,13 +849,14 @@ void main() {
               )
               .decoration as BoxDecoration)
           .gradient;
+      final sel = selected()!;
       expect(
-        fillOf('하나')!.colors,
+        fillOf(sel)!.colors,
         everyElement(
           spec.selectAccent.withValues(alpha: ListSidebarSpec.selectFillAlpha),
         ),
       );
-      expect(fillOf('둘')!.colors.first, isNot(spec.selectAccent.withValues(alpha: ListSidebarSpec.selectFillAlpha)));
+      expect(fillOf(texts.firstWhere((x) => x != sel))!.colors.first, isNot(spec.selectAccent.withValues(alpha: ListSidebarSpec.selectFillAlpha)));
       // 순서는 바뀌지 않는다
       final shown = tester
           .widgetList<TextField>(find.byType(TextField))

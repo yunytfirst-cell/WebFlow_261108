@@ -17,9 +17,9 @@ class SlidePanel extends StatefulWidget {
     required this.child,
   });
 
-  /// 나오기·들어가기 시간과 곡선
-  static const Duration openDuration = Duration(milliseconds: 300),
-      closeDuration = Duration(milliseconds: 260);
+  /// 나오기·들어가기 시간과 곡선 (v1.18.6 사용자 지시 "1초 이상 서서히" → 1.2초·1.0초)
+  static const Duration openDuration = Duration(milliseconds: 1200),
+      closeDuration = Duration(milliseconds: 1000);
   static const Curve openCurve = Curves.easeOutCubic,
       closeCurve = Curves.easeInCubic;
 
