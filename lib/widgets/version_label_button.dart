@@ -3,7 +3,7 @@ import '../app_version.dart';
 import 'dim_when_playing.dart';
 
 /// 화면 오른쪽 아래(전체 화면 버튼 왼쪽) 버전 표시 `v번호_날짜` (v1.17.2 사용자 지시, Cost Calculator와 같은 방식).
-/// 누르면 버전관리.txt 폴더와 메모장이 열린다. 재생 중에는 하단 아이콘처럼 흐리고 마우스를 올리면 밝다.
+/// 누르면 버전관리.txt가 메모장으로 열린다(폴더는 열지 않음, v1.18.4). 재생 중에는 하단 아이콘처럼 흐리고 마우스를 올리면 밝다.
 class VersionLabelButton extends StatelessWidget {
   final bool playing;
   final double fontSize;

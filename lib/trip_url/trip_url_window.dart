@@ -19,11 +19,16 @@ class TripUrlWindow extends StatefulWidget {
   final double width;
   final bool playing;
 
+  /// 유리 버튼 묶음 보이기 (v1.18.4: 묶음은 위층 OverlayPortal이라 집중모드 화면보다 위에 그려진다 →
+  /// 사용자 지적 "집중모드에서 AD 버튼이 보이고 동작한다" → 집중모드 중에는 portal을 숨긴다)
+  final bool showDock;
+
   const TripUrlWindow({
     super.key,
     required this.urls,
     required this.width,
     this.playing = true,
+    this.showDock = true,
   });
 
   /// 유리 버튼 묶음 원호 (v1.18.3 사용자 시안 ②, 모두 액자 폭 대비). 사용자 화면 캡처(액자 376px)에서 잰 값:
@@ -250,14 +255,16 @@ class _TripUrlWindowState extends State<TripUrlWindow> {
             link: _dockLink,
             child: OverlayPortal(
               controller: _dockPortal,
-              overlayChildBuilder: (context) => Align(
-                alignment: Alignment.topLeft,
-                child: CompositedTransformFollower(
-                  link: _dockLink,
-                  showWhenUnlinked: false,
-                  child: _dock(btn, w, h),
-                ),
-              ),
+              overlayChildBuilder: (context) => !widget.showDock
+                  ? const SizedBox.shrink()
+                  : Align(
+                      alignment: Alignment.topLeft,
+                      child: CompositedTransformFollower(
+                        link: _dockLink,
+                        showWhenUnlinked: false,
+                        child: _dock(btn, w, h),
+                      ),
+                    ),
             ),
           ),
         ],

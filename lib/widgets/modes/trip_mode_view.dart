@@ -17,6 +17,9 @@ class TripModeView extends StatelessWidget {
   final VoidCallback onIncrement;
   final double opacity;
 
+  /// URL 모드 유리 버튼(AD) 보이기. 집중모드 화면 위로 나오지 않게 main이 끈다 (v1.18.4)
+  final bool showDock;
+
   const TripModeView({
     super.key,
     required this.videoPaths,
@@ -26,6 +29,7 @@ class TripModeView extends StatelessWidget {
     this.restartToken = 0,
     required this.onIncrement,
     this.opacity = 1.0,
+    this.showDock = true,
   });
 
   /// 남는 공간에서 창문이 차지하는 최대 비율 (가로·세로 각각).
@@ -51,6 +55,7 @@ class TripModeView extends StatelessWidget {
                   ? TripUrlWindow(
                       urls: urls,
                       playing: playing,
+                      showDock: showDock,
                       width: windowWidthFor(constraints.biggest),
                     )
                   : TripWindow(

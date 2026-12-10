@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:window_manager/window_manager.dart';
 
+import 'widgets/slide_panel.dart';
 import 'widgets/top_bar.dart';
 import 'widgets/info_bar.dart';
 import 'widgets/set_group.dart';
@@ -995,12 +996,13 @@ class _MainAreaState extends State<MainArea> with WindowListener {
                   ),
                 ),
                 // 겹칠 때 마지막으로 조작한 패널이 위에 보이도록 나중에 그린다.
+                // v1.18.4: 두 리스트는 늘 자리를 두고 SlidePanel이 열고 닫을 때 서서히 밀어 넣고 뺀다.
                 if (_awarenessSidebarOnTop) ...[
-                  if (_showSidebar) _buildGoalSidebar(),
-                  if (_showAwarenessSidebar) _buildAwarenessSidebar(),
+                  _buildGoalSidebar(),
+                  _buildAwarenessSidebar(),
                 ] else ...[
-                  if (_showAwarenessSidebar) _buildAwarenessSidebar(),
-                  if (_showSidebar) _buildGoalSidebar(),
+                  _buildAwarenessSidebar(),
+                  _buildGoalSidebar(),
                 ],
                 Positioned.fill(
                   child: IgnorePointer(
@@ -1051,33 +1053,37 @@ class _MainAreaState extends State<MainArea> with WindowListener {
       top: 0,
       right: 0,
       bottom: 0,
-      child: GoalListSidebar(
-        onBringToFront: () {
-          if (_awarenessSidebarOnTop) {
-            setState(() => _awarenessSidebarOnTop = false);
-          }
-        },
-        runRecords: _sidebarRunRecords,
-        period: _sidebarPeriod,
-        onRunRecordsChanged: () => setState(() {}),
-        initialTitle: _sidebarTitle,
-        initialGoals: _sidebarGoals,
-        initialFilePath: _sidebarFilePath,
-        onTitleChanged: (v) => setState(() => _sidebarTitle = v),
-        onGoalsChanged: (v) => _sidebarGoals = v,
-        onFilePathChanged: (v) => _sidebarFilePath = v,
-        loadDirectory: _goalLoadDirectory,
-        onLoadDirectoryChanged: (v) => _goalLoadDirectory = v,
-        selectedGoal: _mainFromAwareness ? '' : _selectedSubGoal,
-        onSelectGoal: (g) {
-          _selectForMain(g, fromAwareness: false);
-          // 집중모드가 켜져 있고 항목이 메인에 보내졌으면(같은 🎯로 끈 경우 제외) 시작
-          if (_focusModeOn && g.isNotEmpty && _selectedSubGoal == g) {
-            _startFocusMode();
-          }
-        },
-        onDeleteGoal: (g) => _deleteFromMain(g, fromAwareness: false),
-        onClose: () => setState(() => _showSidebar = false),
+      child: SlidePanel(
+        show: _showSidebar,
+        fromRight: true,
+        child: GoalListSidebar(
+          onBringToFront: () {
+            if (_awarenessSidebarOnTop) {
+              setState(() => _awarenessSidebarOnTop = false);
+            }
+          },
+          runRecords: _sidebarRunRecords,
+          period: _sidebarPeriod,
+          onRunRecordsChanged: () => setState(() {}),
+          initialTitle: _sidebarTitle,
+          initialGoals: _sidebarGoals,
+          initialFilePath: _sidebarFilePath,
+          onTitleChanged: (v) => setState(() => _sidebarTitle = v),
+          onGoalsChanged: (v) => _sidebarGoals = v,
+          onFilePathChanged: (v) => _sidebarFilePath = v,
+          loadDirectory: _goalLoadDirectory,
+          onLoadDirectoryChanged: (v) => _goalLoadDirectory = v,
+          selectedGoal: _mainFromAwareness ? '' : _selectedSubGoal,
+          onSelectGoal: (g) {
+            _selectForMain(g, fromAwareness: false);
+            // 집중모드가 켜져 있고 항목이 메인에 보내졌으면(같은 🎯로 끈 경우 제외) 시작
+            if (_focusModeOn && g.isNotEmpty && _selectedSubGoal == g) {
+              _startFocusMode();
+            }
+          },
+          onDeleteGoal: (g) => _deleteFromMain(g, fromAwareness: false),
+          onClose: () => setState(() => _showSidebar = false),
+        ),
       ),
     );
   }
@@ -1088,27 +1094,31 @@ class _MainAreaState extends State<MainArea> with WindowListener {
       top: 0,
       left: 0,
       bottom: 0,
-      child: AwarenessListSidebar(
-        onBringToFront: () {
-          if (!_awarenessSidebarOnTop) {
-            setState(() => _awarenessSidebarOnTop = true);
-          }
-        },
-        runRecords: _awarenessRunRecords,
-        period: _awarenessPeriod,
-        onRunRecordsChanged: () => setState(() {}),
-        initialTitle: _awarenessTitle,
-        initialItems: _awarenessItems,
-        initialFilePath: _awarenessFilePath,
-        onTitleChanged: (v) => _awarenessTitle = v,
-        onItemsChanged: (v) => _awarenessItems = v,
-        onFilePathChanged: (v) => _awarenessFilePath = v,
-        loadDirectory: _awarenessLoadDirectory,
-        onLoadDirectoryChanged: (v) => _awarenessLoadDirectory = v,
-        selectedItem: _mainFromAwareness ? _selectedSubGoal : '',
-        onSelectItem: (g) => _selectForMain(g, fromAwareness: true),
-        onDeleteItem: (g) => _deleteFromMain(g, fromAwareness: true),
-        onClose: () => setState(() => _showAwarenessSidebar = false),
+      child: SlidePanel(
+        show: _showAwarenessSidebar,
+        fromRight: false,
+        child: AwarenessListSidebar(
+          onBringToFront: () {
+            if (!_awarenessSidebarOnTop) {
+              setState(() => _awarenessSidebarOnTop = true);
+            }
+          },
+          runRecords: _awarenessRunRecords,
+          period: _awarenessPeriod,
+          onRunRecordsChanged: () => setState(() {}),
+          initialTitle: _awarenessTitle,
+          initialItems: _awarenessItems,
+          initialFilePath: _awarenessFilePath,
+          onTitleChanged: (v) => _awarenessTitle = v,
+          onItemsChanged: (v) => _awarenessItems = v,
+          onFilePathChanged: (v) => _awarenessFilePath = v,
+          loadDirectory: _awarenessLoadDirectory,
+          onLoadDirectoryChanged: (v) => _awarenessLoadDirectory = v,
+          selectedItem: _mainFromAwareness ? _selectedSubGoal : '',
+          onSelectItem: (g) => _selectForMain(g, fromAwareness: true),
+          onDeleteItem: (g) => _deleteFromMain(g, fromAwareness: true),
+          onClose: () => setState(() => _showAwarenessSidebar = false),
+        ),
       ),
     );
   }
@@ -1174,14 +1184,14 @@ class _MainAreaState extends State<MainArea> with WindowListener {
             if (_currentMode == DisplayMode.trip) {
               return TripModeView(
                 videoPaths: _tripPlaylist,
-                urls: _tripBackground.useUrl
-                    ? _tripBackground.urls
-                    : const [],
+                urls: _tripBackground.useUrl ? _tripBackground.urls : const [],
                 reloadToken: _videoReloadToken,
                 playing: isRunning,
                 restartToken: _videoRestartToken,
                 onIncrement: _incrementCounter,
                 opacity: _uiOpacity,
+                // v1.18.4 사용자 지시: 집중모드 화면에서는 AD 버튼이 보이지도, 동작하지도 않게
+                showDock: !_focusModeActive,
               );
             }
             switch (_currentMode) {

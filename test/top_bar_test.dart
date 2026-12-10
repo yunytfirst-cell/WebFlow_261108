@@ -419,6 +419,12 @@ void main() {
     await tester.pumpWidget(bar(false));
     expect(boxAlpha(), closeTo(baseBox, 0.01));
     expect(textAlpha(), closeTo(1, 0.01));
+    // v1.18.4 사용자 지시 "Daily 숫자·글자 글래스 투명 스타일": 시계·시작/끝 시간·일정 글이 유리 가림막 안
+    final masks = tester.widgetList<ShaderMask>(
+      find.descendant(of: find.byType(DailyScheduleBox), matching: find.byType(ShaderMask)),
+    );
+    expect(masks.where((m) => m.blendMode == BlendMode.dstIn).length, 4, reason: '시계 1 + 시간 2 + 일정 1');
+    expect(tester.widget<Text>(find.text('09:05')).style!.shadows, isNotEmpty);
 
     await tester.pumpWidget(bar(true));
     await tester.pumpAndSettle();

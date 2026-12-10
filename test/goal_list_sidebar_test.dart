@@ -798,6 +798,51 @@ void main() {
       await tester.pumpAndSettle();
       expect(selected(), '하나');
       expect(focused('하나'), isTrue);
+      // v1.18.4 사용자 지시 "키보드 상하좌우 이동 시 리스트 박스 안에서만": ←→를 글 끝까지 넘게 눌러도
+      // 포커스가 리스트 밖으로 나가지 않는다
+      for (final k in [
+        ...List.filled(5, LogicalKeyboardKey.arrowLeft),
+        ...List.filled(5, LogicalKeyboardKey.arrowRight),
+      ]) {
+        await tester.sendKeyEvent(k);
+      }
+      await tester.pumpAndSettle();
+      expect(focused('하나'), isTrue, reason: '←→ 뒤에도 리스트 안');
+      // 접힌 항목처럼 목록 자체에 포커스가 있을 때도 ←→는 밖으로 나가지 않는다
+      final listFocus = Focus.of(
+        tester.element(find.widgetWithText(TextField, '하나')),
+      );
+      listFocus.requestFocus();
+      await tester.pump();
+      final before = FocusManager.instance.primaryFocus;
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+      await tester.pump();
+      expect(FocusManager.instance.primaryFocus, before);
+      // v1.18.4 사용자 지시 "선택된 리스트 배경은 선택된 외곽 테두리 컬러로 투명 배경": 선택 항목만 그 색 배경
+      Gradient? fillOf(String text) => (tester
+              .widget<Container>(
+                find
+                    .ancestor(
+                      of: find.widgetWithText(TextField, text),
+                      matching: find.byWidgetPredicate(
+                        (w) =>
+                            w is Container &&
+                            w.decoration is BoxDecoration &&
+                            (w.decoration as BoxDecoration).border != null,
+                      ),
+                    )
+                    .first,
+              )
+              .decoration as BoxDecoration)
+          .gradient;
+      expect(
+        fillOf('하나')!.colors,
+        everyElement(
+          spec.selectAccent.withValues(alpha: ListSidebarSpec.selectFillAlpha),
+        ),
+      );
+      expect(fillOf('둘')!.colors.first, isNot(spec.selectAccent.withValues(alpha: ListSidebarSpec.selectFillAlpha)));
       // 순서는 바뀌지 않는다
       final shown = tester
           .widgetList<TextField>(find.byType(TextField))

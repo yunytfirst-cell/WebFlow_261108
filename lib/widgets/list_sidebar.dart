@@ -40,6 +40,9 @@ class ListSidebarItem {
 
 /// 리스트마다 다른 화면 값 (flow-list-sidebars §1 표)
 class ListSidebarSpec {
+  /// 선택 항목 배경 = 선택 테두리 색([selectAccent])을 이만큼 투명하게 (v1.18.4 사용자 지시 "선택된 리스트 배경은 외곽 테두리 컬러로 투명 배경")
+  static const double selectFillAlpha = 0.18;
+
   const ListSidebarSpec({
     required this.kind,
     required this.titleHint,
@@ -223,6 +226,14 @@ class _ListSidebarState<T extends ListSidebarItem>
       return KeyEventResult.ignored;
     }
     final key = event.logicalKey;
+    // v1.18.4 사용자 지시 "키보드 상하좌우 이동 시 리스트 박스 안에서만": ←→는 항목 글 안에서는 커서 이동,
+    // 글 입력칸이 아닌 곳(접힌 항목 등)에서는 앱의 방향 포커스 이동으로 리스트 밖에 나가지 않게 여기서 막는다.
+    if (key == LogicalKeyboardKey.arrowLeft ||
+        key == LogicalKeyboardKey.arrowRight) {
+      final primary = FocusManager.instance.primaryFocus;
+      final inText = _items.any((x) => identical(x.focusNode, primary));
+      return inText ? KeyEventResult.ignored : KeyEventResult.handled;
+    }
     final step = key == LogicalKeyboardKey.arrowUp
         ? -1
         : key == LogicalKeyboardKey.arrowDown
@@ -1026,14 +1037,21 @@ class _ListSidebarState<T extends ListSidebarItem>
 
   Widget _buildBubbleItem(int index, Key key) {
     final item = _items[index];
+    final selected = identical(item, _styleTarget);
+    final selectFill = _spec.selectAccent.withValues(
+      alpha: ListSidebarSpec.selectFillAlpha,
+    );
 
     return Container(
       key: key,
       margin: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
       padding: const EdgeInsets.fromLTRB(15, 5, 15, 5),
       decoration: BoxDecoration(
+        // 선택 항목은 테두리 색을 투명하게 깐 배경 (v1.18.4)
         gradient: LinearGradient(
-          colors: [Colors.blueGrey.withAlpha(40), _spec.accent.withAlpha(40)],
+          colors: selected
+              ? [selectFill, selectFill]
+              : [Colors.blueGrey.withAlpha(40), _spec.accent.withAlpha(40)],
           begin: Alignment.centerLeft,
           end: Alignment.centerRight,
         ),

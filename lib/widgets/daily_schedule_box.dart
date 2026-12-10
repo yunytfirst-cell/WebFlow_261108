@@ -27,6 +27,39 @@ class DailyScheduleBox extends StatelessWidget {
   /// 재생 중 글자·× 밝기
   static const double playingTextOpacity = 0.8;
 
+  /// 유리 글자 (v1.18.4 사용자 지시 "Daily 표시 숫자·글자 글래스 투명 스타일"): 글자 위쪽은 또렷하고
+  /// 아래로 갈수록 [glassBottomAlpha]까지 투명해지며([glassFadeStart]부터), 흰 빛 번짐과 얇은 그림자로 유리 느낌.
+  static const double glassBottomAlpha = 0.5, glassFadeStart = 0.3;
+  static const double glassGlowAlpha = 0.35, glassGlowBlur = 5;
+  static const double glassShadowAlpha = 0.45;
+
+  static List<Shadow> glassShadows(double text) => [
+    Shadow(
+      color: Colors.white.withValues(alpha: glassGlowAlpha * text),
+      blurRadius: glassGlowBlur,
+    ),
+    Shadow(
+      color: Colors.black.withValues(alpha: glassShadowAlpha * text),
+      blurRadius: 2,
+      offset: const Offset(0, 1),
+    ),
+  ];
+
+  /// 글자를 유리처럼: 위 → 아래로 투명해지는 가림막 (글자 색은 그대로라 재생 중 밝기 규칙과 함께 쓴다)
+  static Widget glass(Widget child) => ShaderMask(
+    blendMode: BlendMode.dstIn,
+    shaderCallback: (r) => LinearGradient(
+      begin: Alignment.topCenter,
+      end: Alignment.bottomCenter,
+      stops: const [glassFadeStart, 1],
+      colors: [
+        Colors.white,
+        Colors.white.withValues(alpha: glassBottomAlpha),
+      ],
+    ).createShader(r),
+    child: child,
+  );
+
   const DailyScheduleBox({
     super.key,
     required this.schedule24h,
@@ -105,25 +138,28 @@ class DailyScheduleBox extends StatelessWidget {
             alignment: Alignment.center,
             child: FittedBox(
               fit: BoxFit.scaleDown,
-              child: Text.rich(
-                key: const ValueKey('dailyClock'),
-                TextSpan(
-                  children: [
-                    TextSpan(text: hh),
-                    TextSpan(
-                      text: ':',
-                      style: TextStyle(
-                        color: colonOn ? textColor : Colors.transparent,
+              child: glass(
+                Text.rich(
+                  key: const ValueKey('dailyClock'),
+                  TextSpan(
+                    children: [
+                      TextSpan(text: hh),
+                      TextSpan(
+                        text: ':',
+                        style: TextStyle(
+                          color: colonOn ? textColor : Colors.transparent,
+                        ),
                       ),
-                    ),
-                    TextSpan(text: mm),
-                  ],
-                ),
-                style: TextStyle(
-                  color: textColor,
-                  fontSize: 20,
-                  fontWeight: FontWeight.w900,
-                  fontFeatures: const [FontFeature.tabularFigures()],
+                      TextSpan(text: mm),
+                    ],
+                  ),
+                  style: TextStyle(
+                    color: textColor,
+                    fontSize: 20,
+                    fontWeight: FontWeight.w900,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                    shadows: glassShadows(text),
+                  ),
                 ),
               ),
             ),
@@ -179,16 +215,19 @@ class DailyScheduleBox extends StatelessWidget {
                                             timeRange.start,
                                             timeRange.end,
                                           ])
-                                            Text(
-                                              label,
-                                              style: TextStyle(
-                                                color: textColor,
-                                                fontSize: timeRangeFontSize,
-                                                height: 1.15,
-                                                fontWeight: FontWeight.bold,
-                                                fontFeatures: const [
-                                                  FontFeature.tabularFigures(),
-                                                ],
+                                            glass(
+                                              Text(
+                                                label,
+                                                style: TextStyle(
+                                                  color: textColor,
+                                                  fontSize: timeRangeFontSize,
+                                                  height: 1.15,
+                                                  fontWeight: FontWeight.bold,
+                                                  fontFeatures: const [
+                                                    FontFeature.tabularFigures(),
+                                                  ],
+                                                  shadows: glassShadows(text),
+                                                ),
                                               ),
                                             ),
                                         ],
@@ -196,14 +235,17 @@ class DailyScheduleBox extends StatelessWidget {
                                     ),
                                     const SizedBox(width: 8),
                                     Expanded(
-                                      child: Text(
-                                        scheduleText,
-                                        maxLines: 2,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: TextStyle(
-                                          color: textColor,
-                                          fontSize: 16,
-                                          fontWeight: FontWeight.bold,
+                                      child: glass(
+                                        Text(
+                                          scheduleText,
+                                          maxLines: 2,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: TextStyle(
+                                            color: textColor,
+                                            fontSize: 16,
+                                            fontWeight: FontWeight.bold,
+                                            shadows: glassShadows(text),
+                                          ),
                                         ),
                                       ),
                                     ),

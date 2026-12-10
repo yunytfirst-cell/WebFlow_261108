@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flow/services/trip_background_settings.dart';
 import 'package:flow/trip_url/glass_dock.dart';
 import 'package:flow/trip_url/trip_url_scripts.dart';
+import 'package:flow/trip_url/trip_url_window.dart';
 import 'package:flow/widgets/settings_dialog.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
@@ -181,6 +182,20 @@ void main() {
     expect(await opacity(false), GlassDock.dimOpacity);
     expect(find.byType(Tooltip), findsNothing, reason: 'v1.18.2 설명 텍스트(툴팁) 없음');
     expect(await opacity(true), 1.0);
+  });
+
+  testWidgets('집중모드 중(showDock false)에는 AD 유리 버튼이 없다 (v1.18.4)', (t) async {
+    for (final show in [true, false]) {
+      await t.pumpWidget(MaterialApp(
+        home: Center(
+          child: TripUrlWindow(urls: const ['https://example.com/a.mp4'], width: 300, showDock: show),
+        ),
+      ));
+      await t.pump();
+      expect(find.byType(GlassDock), show ? findsOneWidget : findsNothing);
+      expect(find.byKey(const ValueKey('tripUrlAd')), show ? findsOneWidget : findsNothing);
+    }
+    await t.pumpWidget(const SizedBox());
   });
 }
 
