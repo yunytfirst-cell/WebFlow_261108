@@ -45,3 +45,6 @@
 - 요청마다: 위 원칙을 상기시키는 문구를 넣는다 (`.claude/hooks/list-sidebar-reminder.sh`).
 - 작업 종료 시: 앱 코드(lib/ windows/ tools/ pubspec.yaml)가 바뀌었는데 .claude/skills가 함께 바뀌지 않았으면 종료를 막는다 (`.claude/hooks/skill-record-guard.sh`, 기록할 게 없으면 커밋 메시지에 `[skill-ok]`).
 - 작업 종료 시: 리스트 관련 파일이 바뀌었으면 테스트, reference 사본 일치, SKILL.md 갱신 여부를 검사한다 (`.claude/hooks/list-sidebar-guard.sh`).
+
+## 대용량 데이터 (2026-12-10, 공통 규칙 `C:\AppProject\02.Project\대용량데이터.md`)
+- `video_background\trip`는 D:\AppProjectData\01.FlowWork_260201\flow\video_background\trip로 옮기고 그 자리에 연결 폴더(정션)를 남김 — 경로는 그대로 쓰면 됨. 새 데이터 폴더가 1GB를 넘으면 같은 방식으로 D:로 옮긴다. 연결 폴더를 지울 땐 `rmdir`(D: 원본 보존).
