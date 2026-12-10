@@ -197,6 +197,30 @@ void main() {
     }
     await t.pumpWidget(const SizedBox());
   });
+
+  testWidgets('펼친 AD가 액자 밖에 있어도 눌리고, 액자를 누르면 카운트 (v1.18.4, 위층 없이 창 안 Stack)', (t) async {
+    var taps = 0;
+    await t.pumpWidget(MaterialApp(
+      home: Center(
+        child: TripUrlWindow(urls: const ['https://example.com/a.mp4'], width: 300, onTap: () => taps++),
+      ),
+    ));
+    await t.pump();
+    final win = t.getRect(find.byType(TripUrlWindow).first);
+    await t.tapAt(win.topLeft + const Offset(40, 40)); // 액자 왼쪽 위
+    expect(taps, 1);
+    final ad = find.byKey(const ValueKey('tripUrlAd'));
+    await t.tap(ad);
+    await t.pumpAndSettle();
+    expect(find.byKey(const ValueKey('tripUrlSound')), findsOneWidget);
+    final adAt = t.getCenter(ad);
+    expect(adAt.dx > win.right || adAt.dy > win.bottom, isTrue, reason: '펼친 AD는 액자 밖');
+    await t.tapAt(adAt); // 액자 밖 → 접힘
+    await t.pumpAndSettle();
+    expect(find.byKey(const ValueKey('tripUrlSound')), findsNothing);
+    expect(taps, 1, reason: '버튼 누름은 카운트가 아님');
+    await t.pumpWidget(const SizedBox());
+  });
 }
 
 const _dockArea = Size(300, 300);

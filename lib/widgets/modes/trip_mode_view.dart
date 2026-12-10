@@ -49,23 +49,25 @@ class TripModeView extends StatelessWidget {
         return Opacity(
           opacity: opacity,
           child: Center(
-            child: GestureDetector(
-              onTap: onIncrement,
-              child: urls.isNotEmpty
-                  ? TripUrlWindow(
-                      urls: urls,
-                      playing: playing,
-                      showDock: showDock,
-                      width: windowWidthFor(constraints.biggest),
-                    )
-                  : TripWindow(
+            // URL 창은 액자 밖으로 펼치는 유리 버튼이 있어 누름을 안에서 받는다(바깥 GestureDetector는 크기 밖 누름을 버림)
+            child: urls.isNotEmpty
+                ? TripUrlWindow(
+                    urls: urls,
+                    playing: playing,
+                    showDock: showDock,
+                    onTap: onIncrement,
+                    width: windowWidthFor(constraints.biggest),
+                  )
+                : GestureDetector(
+                    onTap: onIncrement,
+                    child: TripWindow(
                       videoPaths: videoPaths,
                       reloadToken: reloadToken,
                       playing: playing,
                       restartToken: restartToken,
                       width: windowWidthFor(constraints.biggest),
                     ),
-            ),
+                  ),
           ),
         );
       },

@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:webview_windows/webview_windows.dart';
 import '../widgets/modes/trip_window.dart' show TripWindow;
 import 'glass_dock.dart';
@@ -19,9 +20,12 @@ class TripUrlWindow extends StatefulWidget {
   final double width;
   final bool playing;
 
-  /// 유리 버튼 묶음 보이기 (v1.18.4: 묶음은 위층 OverlayPortal이라 집중모드 화면보다 위에 그려진다 →
-  /// 사용자 지적 "집중모드에서 AD 버튼이 보이고 동작한다" → 집중모드 중에는 portal을 숨긴다)
+  /// 유리 버튼 묶음 보이기 (v1.18.4 사용자 지적 "집중모드에서 AD 버튼이 보이고 동작한다" → 집중모드 중에는 뺀다)
   final bool showDock;
+
+  /// 액자를 누르면 (Trip 모드 카운트). v1.18.4부터 바깥 GestureDetector 대신 액자 그림이 받는다
+  /// (바깥 GestureDetector는 창문 크기 밖 누름을 버려 액자 밖으로 펼친 버튼이 안 눌린다)
+  final VoidCallback? onTap;
 
   const TripUrlWindow({
     super.key,
@@ -29,6 +33,7 @@ class TripUrlWindow extends StatefulWidget {
     required this.width,
     this.playing = true,
     this.showDock = true,
+    this.onTap,
   });
 
   /// 유리 버튼 묶음 원호 (v1.18.3 사용자 시안 ②, 모두 액자 폭 대비). 사용자 화면 캡처(액자 376px)에서 잰 값:
@@ -39,7 +44,7 @@ class TripUrlWindow extends StatefulWidget {
   static const double dockClosedRadius = 0.388, dockClosedDegrees = 40;
   static const double dockOpenRadius = 0.515, dockOpenDegrees = 36;
 
-  /// 펼친 바가 액자 밖으로 나가도 눌리게 그리는 영역 (액자 크기 대비, 위층 OverlayPortal)
+  /// 펼친 바가 액자 밖으로 나가도 그리고 누를 수 있는 영역 (액자 크기 대비, [_HitBeyondStack])
   static const double dockAreaScale = 1.3;
 
   /// 상태 확인 간격 (AD 표시·다음 주소로 넘기기)
@@ -60,8 +65,6 @@ class _TripUrlWindowState extends State<TripUrlWindow> {
   bool _sound = false;
   bool _adShowing = false;
   bool _dockOpen = false;
-  final _dockLink = LayerLink();
-  final _dockPortal = OverlayPortalController()..show();
   bool _advancing = false;
 
   @override
@@ -223,53 +226,81 @@ class _TripUrlWindowState extends State<TripUrlWindow> {
     final w = widget.width;
     final h = w / TripWindow.aspectRatio;
     final btn = GlassDock.sizeFor(MediaQuery.sizeOf(context));
-    return SizedBox(
-      width: w,
-      height: h,
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          // 1. 유리 모양으로 자른 웹 화면 — 누름은 받지 않고(카운트는 액자가 받음) 화면만 보인다
-          ClipPath(
-            clipper: _GlassClipper(),
-            child: IgnorePointer(
-              child: _ready && !_failed
-                  ? Webview(_controller)
-                  : const DecoratedBox(
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          begin: Alignment.topCenter,
-                          end: Alignment.bottomCenter,
-                          colors: TripWindow.skyColors,
-                          stops: TripWindow.skyStops,
+    // v1.18.4: 바깥 = 영역 밖 누름도 받는 Stack. 창문(w×h)이 크기를 정하고, 유리 버튼 묶음은 그 위에
+    // 액자보다 넓은 영역(dockAreaScale)으로 겹쳐 그린다 → 사이드바·집중모드 화면 아래에 그대로 깔린다
+    // (v1.18.3 위층 OverlayPortal은 모든 화면 위에 그려져 사이드바·집중모드 위로 AD가 보였다).
+    return _HitBeyondStack(
+      clipBehavior: Clip.none,
+      children: [
+        SizedBox(
+          width: w,
+          height: h,
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              // 1. 유리 모양으로 자른 웹 화면 — 누름은 받지 않고(카운트는 액자가 받음) 화면만 보인다
+              ClipPath(
+                clipper: _GlassClipper(),
+                child: IgnorePointer(
+                  child: _ready && !_failed
+                      ? Webview(_controller)
+                      : const DecoratedBox(
+                          decoration: BoxDecoration(
+                            gradient: LinearGradient(
+                              begin: Alignment.topCenter,
+                              end: Alignment.bottomCenter,
+                              colors: TripWindow.skyColors,
+                              stops: TripWindow.skyStops,
+                            ),
+                          ),
                         ),
-                      ),
-                    ),
-            ),
+                ),
+              ),
+              // 2. 액자 (유리 부분은 투명). 그림이 영역 전체라 누르면 Trip 모드 카운트가 오른다
+              GestureDetector(
+                onTap: widget.onTap,
+                child: Image.asset(TripWindow.frameAsset, fit: BoxFit.fill),
+              ),
+            ],
           ),
-          // 2. 액자 (유리 부분은 투명). 그림이 영역 전체라 누르면 Trip 모드 카운트가 오른다
-          Image.asset(TripWindow.frameAsset, fit: BoxFit.fill),
-          // 3. 오른쪽 아래 곡선 홈의 유리 버튼 묶음 — 펼치면 액자 밖으로 나가므로 위층(OverlayPortal)에
-          //    그리고 액자 자리에 붙여 둔다(부모 영역 밖 위젯은 눌리지 않음)
-          CompositedTransformTarget(
-            link: _dockLink,
-            child: OverlayPortal(
-              controller: _dockPortal,
-              overlayChildBuilder: (context) => !widget.showDock
-                  ? const SizedBox.shrink()
-                  : Align(
-                      alignment: Alignment.topLeft,
-                      child: CompositedTransformFollower(
-                        link: _dockLink,
-                        showWhenUnlinked: false,
-                        child: _dock(btn, w, h),
-                      ),
-                    ),
-            ),
-          ),
-        ],
-      ),
+        ),
+        // 3. 오른쪽 아래 곡선 홈의 유리 버튼 묶음 (펼치면 액자 밖으로 나간다). 집중모드 중에는 없음
+        if (widget.showDock)
+          Positioned(left: 0, top: 0, child: _dock(btn, w, h)),
+      ],
     );
+  }
+}
+
+/// 자기 크기 밖의 누름도 자식에게 넘기는 Stack — 액자 밖으로 펼친 유리 버튼이 눌리게 한다.
+/// (보통 RenderBox는 자기 크기 밖 누름을 버린다. 부모(TripModeView의 Center)는 화면 전체라 위치를 그대로 넘긴다)
+class _HitBeyondStack extends Stack {
+  const _HitBeyondStack({super.clipBehavior, super.children});
+
+  @override
+  RenderStack createRenderObject(BuildContext context) => _RenderHitBeyondStack(
+    alignment: alignment,
+    textDirection: textDirection ?? Directionality.maybeOf(context),
+    fit: fit,
+    clipBehavior: clipBehavior,
+  );
+}
+
+class _RenderHitBeyondStack extends RenderStack {
+  _RenderHitBeyondStack({
+    super.alignment,
+    super.textDirection,
+    super.fit,
+    super.clipBehavior,
+  });
+
+  @override
+  bool hitTest(BoxHitTestResult result, {required Offset position}) {
+    if (hitTestChildren(result, position: position)) {
+      result.add(BoxHitTestEntry(this, position));
+      return true;
+    }
+    return false;
   }
 }
 
