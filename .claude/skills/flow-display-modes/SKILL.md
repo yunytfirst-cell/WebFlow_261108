@@ -5,6 +5,11 @@ description: Flow 메인 화면 표시 모드(normal·infoBar·timeline·slim·t
 
 # Flow 표시 모드
 
+## 목표 원칙 (02.Project 공통, 사용자 지시 2026-12-10) — 원본 `C:\AppProject\02.Project\목표원칙.md`
+- 목표: 사용자와 함께 앱·웹을 수익화해 **캐시** 확보 — ①정확한 고객 ②필요한 것·페인포인트 ③경쟁사 잠재고객·틈새 ④틈새 1등 앱 ⑤탁월한 마케팅.
+- 찾기로 끝내지 않는다: 만들었을 때 효과를 **수치화**(고객 수·전환율·매출·비용·마진, 근거·가정 표시). **마진 50% 이상이 아니면 만들지 않는다.**
+- **공통 규칙(Mother)**: 시작 전 `C:\AppProject\02.Project\Mother\.claude\skills\project-common\SKILL.md`를 읽고 따른다 — 저장 용량 관리(사진·영상·자료 1GB 넘으면 오래된 것부터 D:\AppProjectData\<프로젝트>로, 코드는 안 옮김: `용량정리.py` 실행) 등.
+
 ## 모드 순서 (lib/models/display_mode.dart)
 `trip → normal → infoBar → timeline → slim` (v1.14.6 사용자 지시 "trip 모드를 1번 순서로"). 상단바 모드 버튼(`_toggleDisplayMode`)이 `values` 순서로 돌고, **앱은 `DisplayMode.values.first`(trip)로 시작**한다(사용자 선택). 모드 번호는 저장하지 않아 순서를 바꿔도 예전 파일과 상관없다. 테스트가 순서 전체를 검사한다.
 새 모드는 원하는 순서 자리에 넣고, main.dart의 `switch (_currentMode)`에 case를 꼭 넣는다(빠뜨리면 analyze 에러).

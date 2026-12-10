@@ -7,6 +7,12 @@ description: Flow 메인 화면 왼쪽 세로 컨트롤 아이콘(ControlColumn,
 
 이 문서만 보고 같은 결과를 다시 만들 수 있어야 한다. 테스트: `test/top_bar_test.dart`.
 
+## 목표 원칙 (02.Project 공통, 사용자 지시 2026-12-10) — 원본 `C:\AppProject\02.Project\목표원칙.md`
+- 목표: 사용자와 함께 앱·웹을 수익화해 **캐시** 확보 — ①정확한 고객 ②필요한 것·페인포인트 ③경쟁사 잠재고객·틈새 ④틈새 1등 앱 ⑤탁월한 마케팅.
+- 찾기로 끝내지 않는다: 만들었을 때 효과를 **수치화**(고객 수·전환율·매출·비용·마진, 근거·가정 표시). **마진 50% 이상이 아니면 만들지 않는다.**
+- **공통 규칙(Mother)**: 시작 전 `C:\AppProject\02.Project\Mother\.claude\skills\project-common\SKILL.md`를 읽고 따른다 — 저장 용량 관리(사진·영상·자료 1GB 넘으면 오래된 것부터 D:\AppProjectData\<프로젝트>로, 코드는 안 옮김: `용량정리.py` 실행) 등.
+
+
 
 ## 화면 전체 2/3 축소 (2026-12-07, v1.14.1)
 - main.dart가 TopBar 전체를 `ScaledArea(scale: TopBar.displayScale = 2/3)`로 감싸 줄여 그린다(모든 모드). 이 skill의 크기·간격 수치는 **줄이기 전** 값이며 그대로 유지한다. 자세한 내용: `flow-display-modes`.
