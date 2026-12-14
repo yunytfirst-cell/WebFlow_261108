@@ -9,6 +9,7 @@ import 'settings/focus_text_dialog.dart';
 import '../app_version.dart';
 import '../services/trip_background_settings.dart';
 import '../trip_url/url_list_dialog.dart';
+import 'modes/trip_frame.dart';
 
 class SettingsDialog extends StatefulWidget {
   final int initialMaxSeconds;
@@ -67,6 +68,7 @@ class _SettingsDialogState extends State<SettingsDialog> {
   LogicalKeyboardKey? _tempTargetKey;
   late bool _focusModeOn;
   late TripBackground _trip;
+  late TripBackground _appliedTrip = widget.initialTrip; // 앱에 적용된 값
   final FocusNode _keyFocusNode = FocusNode();
 
   @override
@@ -177,7 +179,7 @@ class _SettingsDialogState extends State<SettingsDialog> {
                 const SizedBox(width: 8),
                 _tripModeChip('URL 모드', TripSource.url, Icons.link, const ValueKey('tripModeUrl')),
                 const Spacer(),
-                _reflectBtn("여행배경 반영", () => widget.onApply(newTrip: _trip)),
+                _reflectBtn("여행배경 반영", () => widget.onApply(newTrip: _appliedTrip = _trip)),
               ]),
               const SizedBox(height: 8),
               Row(children: [
@@ -192,6 +194,18 @@ class _SettingsDialogState extends State<SettingsDialog> {
               ]),
               if (_tripModeHasValue)
                 Padding(padding: const EdgeInsets.only(top: 4), child: Text("✈ ${_trip.label}", key: const ValueKey('tripLabel'), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.blueAccent, fontSize: 11))),
+              const SizedBox(height: 12),
+              // v1.19.0 사용자 지시 "액자타입 설정창에 추가하고 변경, 볼록한 렌즈 ON/OFF": 누르면 바로 적용
+              Text("액자 종류 (끌면 영상 위치 이동)", style: const TextStyle(color: Colors.grey, fontSize: 11, fontWeight: FontWeight.bold)),
+              const SizedBox(height: 8),
+              Wrap(spacing: 8, runSpacing: 6, children: [
+                for (final f in TripFrame.values)
+                  _choiceChip(f.label, f.icon, ValueKey('tripFrame_${f.name}'), _trip.frame == f, () => _applyLook(frame: f)),
+                if (_trip.pan != Offset.zero)
+                  _choiceChip('영상 가운데로', Icons.center_focus_strong, const ValueKey('tripPanReset'), false, () => _applyLook(pan: Offset.zero)),
+              ]),
+              const SizedBox(height: 10),
+              _switchRow("볼록 렌즈 (액자 유리)", _trip.lens, (val) => _applyLook(lens: val), key: const ValueKey('tripLensSwitch')),
               const SizedBox(height: 25),
 
               _buildSection("카운터 단축키 설정", [
@@ -275,15 +289,25 @@ class _SettingsDialogState extends State<SettingsDialog> {
       ? _trip.urls.isNotEmpty
       : (_trip.folder.isNotEmpty || _trip.files.isNotEmpty);
 
-  Widget _tripModeChip(String label, TripSource mode, IconData icon, Key key) => ChoiceChip(
+  /// 액자·렌즈·위치는 바로 적용한다. 아직 '반영'하지 않은 영상 목록은 섞지 않는다
+  void _applyLook({TripFrame? frame, bool? lens, Offset? pan}) {
+    setState(() => _trip = _trip.copyWith(frame: frame, lens: lens, pan: pan));
+    _appliedTrip = _appliedTrip.copyWith(frame: frame, lens: lens, pan: pan);
+    widget.onApply(newTrip: _appliedTrip);
+  }
+
+  Widget _tripModeChip(String label, TripSource mode, IconData icon, Key key) =>
+      _choiceChip(label, icon, key, _trip.mode == mode, () => setState(() => _trip = _trip.copyWith(mode: mode)));
+
+  Widget _choiceChip(String label, IconData icon, Key key, bool on, VoidCallback onTap) => ChoiceChip(
         key: key,
-        avatar: Icon(icon, size: 16, color: _trip.mode == mode ? Colors.white : Colors.white54),
-        label: Text(label, style: TextStyle(fontSize: 12, color: _trip.mode == mode ? Colors.white : Colors.white70)),
-        selected: _trip.mode == mode,
+        avatar: Icon(icon, size: 16, color: on ? Colors.white : Colors.white54),
+        label: Text(label, style: TextStyle(fontSize: 12, color: on ? Colors.white : Colors.white70)),
+        selected: on,
         showCheckmark: false,
         selectedColor: Colors.blueAccent.withValues(alpha: 0.35),
         backgroundColor: Colors.white10,
-        onSelected: (_) => setState(() => _trip = _trip.copyWith(mode: mode)),
+        onSelected: (_) => onTap(),
       );
 
   /// 지금 모드의 목록만 지운다 (다른 모드 목록은 그대로)

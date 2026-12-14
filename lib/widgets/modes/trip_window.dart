@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
 import 'package:video_player/video_player.dart';
+import 'trip_frame.dart';
 
 /// Trip 모드의 비행기 창문 (2026-12-07 사용자 첨부 사진 기준).
 /// 짙은 갈색 벽 → 밝은 회색 테두리 → 세로로 긴 둥근 창(위쪽 블라인드 손잡이).
@@ -24,6 +25,11 @@ class TripWindow extends StatefulWidget {
   /// 값이 바뀌면 영상을 처음 위치(0초)로 되돌린다 (하단 리셋 버튼, v1.14.10).
   final int restartToken;
 
+  /// 액자 종류·볼록 렌즈·영상 위치(-1~1) (v1.19.0)
+  final TripFrame frame;
+  final bool lens;
+  final Offset pan;
+
   const TripWindow({
     super.key,
     required this.videoPaths,
@@ -31,6 +37,9 @@ class TripWindow extends StatefulWidget {
     this.reloadToken = 0,
     this.playing = true,
     this.restartToken = 0,
+    this.frame = TripFrame.airplane,
+    this.lens = false,
+    this.pan = Offset.zero,
   });
 
   // ── 액자 = 사용자 사진에서 잘라 낸 PNG (v1.14.5) ──
@@ -214,13 +223,18 @@ class _TripWindowState extends State<TripWindow> {
   Widget _view() {
     final c = _controller;
     if (c != null && c.value.isInitialized) {
-      return FittedBox(
-        fit: BoxFit.cover,
-        clipBehavior: Clip.hardEdge,
-        child: SizedBox(
-          width: c.value.size.width,
-          height: c.value.size.height,
-          child: VideoPlayer(c),
+      return LayoutBuilder(
+        builder: (context, box) => Stack(
+          children: [
+            Positioned.fromRect(
+              rect: TripPan.place(
+                widget.pan,
+                box.biggest,
+                c.value.size.aspectRatio,
+              ),
+              child: VideoPlayer(c),
+            ),
+          ],
         ),
       );
     }
@@ -239,7 +253,7 @@ class _TripWindowState extends State<TripWindow> {
   @override
   Widget build(BuildContext context) {
     final w = widget.width;
-    final h = w / TripWindow.aspectRatio;
+    final h = w / widget.frame.aspectRatio;
     return SizedBox(
       key: const ValueKey('tripWindow'),
       width: w,
@@ -248,21 +262,13 @@ class _TripWindowState extends State<TripWindow> {
         fit: StackFit.expand,
         children: [
           // 1. 유리 구멍 모양으로 자른 영상(없으면 노을 하늘)
-          ClipPath(clipper: _GlassClipper(), child: _view()),
+          TripGlass(frame: widget.frame, lens: widget.lens, child: _view()),
           // 2. 사진에서 잘라 낸 액자 (유리 부분은 투명)
           IgnorePointer(
-            child: Image.asset(TripWindow.frameAsset, fit: BoxFit.fill),
+            child: Image.asset(widget.frame.asset, fit: BoxFit.fill),
           ),
         ],
       ),
     );
   }
-}
-
-class _GlassClipper extends CustomClipper<Path> {
-  @override
-  Path getClip(Size size) => TripWindow.glassPath(size.width);
-
-  @override
-  bool shouldReclip(_GlassClipper oldClipper) => false;
 }

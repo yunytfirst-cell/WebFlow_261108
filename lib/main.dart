@@ -15,6 +15,7 @@ import 'widgets/settings_dialog.dart';
 import 'widgets/full_screen_button.dart';
 import 'widgets/version_label_button.dart';
 import 'services/version_notes.dart';
+import 'services/external_app.dart';
 import 'widgets/background_engine.dart';
 import 'widgets/daily_schedule_dialog.dart';
 import 'widgets/focus_mode/focus_mode_screen.dart';
@@ -562,7 +563,7 @@ class _MainAreaState extends State<MainArea> with WindowListener {
       return;
     }
     try {
-      await Process.start('notepad.exe', []);
+      await ExternalApp.open('notepad.exe');
     } catch (e) {
       debugPrint("실행 에러: $e");
     }
@@ -1192,6 +1193,15 @@ class _MainAreaState extends State<MainArea> with WindowListener {
                 opacity: _uiOpacity,
                 // v1.18.4 사용자 지시: 집중모드 화면에서는 AD 버튼이 보이지도, 동작하지도 않게
                 showDock: !_focusModeActive,
+                frame: _tripBackground.frame,
+                lens: _tripBackground.lens,
+                pan: _tripBackground.pan,
+                onPanChanged: (pan) {
+                  setState(
+                    () => _tripBackground = _tripBackground.copyWith(pan: pan),
+                  );
+                  TripBackgroundSettings.save(_tripBackground);
+                },
               );
             }
             switch (_currentMode) {

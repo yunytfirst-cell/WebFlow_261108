@@ -1,3 +1,6 @@
+import 'dart:ui' show Offset;
+import '../widgets/modes/trip_frame.dart' show TripPan;
+
 /// Flow Trip 모드 URL 영상 (v1.18.0, 2026-12-09 사용자 지시 "설정에 영상 URL·파일 모드, 코드는 완전 독립").
 /// 시험 앱 `../trip_url_test/lib/video_url.dart`에서 옮겨 왔다(거기서 먼저 시험한 뒤 옮긴다).
 /// 입력한 주소를 WebView에 넣을 형태로 바꾼다.
@@ -66,7 +69,12 @@ class TripUrlScripts {
   /// 크기: 100% = 창을 꽉 채움(cover, 넘치는 쪽 잘림). 줄이면 덜 잘려 영상이 더 많이 보이고
   /// (100/c % 에서 영상 전체), 키우면 확대. c = cover/contain 배율. CSS 변수 --trip-zoom 을 0.5초마다 읽는다.
   /// 소리(window.__tripSound, 기본 끔)·반복(window.__tripLoop)·멈춤(window.__tripPaused, Flow 타이머 정지)·끝 표시(window.__tripEnded). 유튜브처럼 영상이 늦게 생기는 페이지도 0.5초마다 다시 본다.
-  static const String coverScript = r'''
+  /// 위치(--trip-pan-x/y, -1~1)는 [TripPan.place]와 같은 식: 여유가 없으면 빈틈이 안 보일 만큼 확대 (v1.19.0)
+  static final String coverScript = _coverScript.replaceFirst(
+    'MIN_TRAVEL',
+    '${TripPan.minTravel}',
+  );
+  static const String _coverScript = r'''
 (function () {
   if (window.__tripCover) return;
   window.__tripCover = true;
@@ -81,11 +89,19 @@ class TripUrlScripts {
   function fit(v) {
     var vw = innerWidth, vh = innerHeight;
     var a = (v.videoWidth && v.videoHeight) ? v.videoWidth / v.videoHeight : 16 / 9;
-    var z = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--trip-zoom')) || 1;
+    var cs = getComputedStyle(document.documentElement);
+    function num(k, d) { var n = parseFloat(cs.getPropertyValue(k)); return isNaN(n) ? d : n; }
+    var z = num('--trip-zoom', 1), px = num('--trip-pan-x', 0), py = num('--trip-pan-y', 0);
     var w = Math.max(vw, vh * a) * z;          // 100% = cover
+    var dx = px * Math.max((w - vw) / 2, vw * travel), dy = py * Math.max((w / a - vh) / 2, vh * travel);
+    if (z >= 1) w *= Math.max(1, (vw + 2 * Math.abs(dx)) / w, (vh + 2 * Math.abs(dy)) / (w / a));
+    v.style.setProperty('left', 'calc(50% + ' + dx + 'px)', 'important');
+    v.style.setProperty('top', 'calc(50% + ' + dy + 'px)', 'important');
     v.style.setProperty('width', w + 'px', 'important');
     v.style.setProperty('height', (w / a) + 'px', 'important');
   }
+  var travel = MIN_TRAVEL;
+  window.__tripFit = function () { var v = document.querySelector('video.__trip'); if (v) fit(v); };
   setInterval(function () {
     var vs = Array.prototype.slice.call(document.querySelectorAll('video'));
     if (!vs.length) return;
@@ -133,6 +149,11 @@ class TripUrlScripts {
   /// CSS 변수 --trip-zoom 을 바꿔 영상 크기를 바꾼다 (coverScript가 0.5초마다 읽어 크기를 다시 정함)
   static String zoomScript(double z) =>
       "document.documentElement.style.setProperty('--trip-zoom','${z.toStringAsFixed(3)}');'ok'";
+
+  /// 영상 위치(-1~1)를 넣고 바로 다시 놓는다 (v1.19.0)
+  static String panScript(Offset p) =>
+      "(function(){var s=document.documentElement.style;s.setProperty('--trip-pan-x','${p.dx.toStringAsFixed(3)}');"
+      "s.setProperty('--trip-pan-y','${p.dy.toStringAsFixed(3)}');if(window.__tripFit)window.__tripFit();return 'ok';})();";
 
   /// 유튜브 광고 '건너뛰기' 버튼 (화면에 보이는 것만 — 가림 CSS는 visibility라 display/크기로 본다)
   static const String skipSelector =

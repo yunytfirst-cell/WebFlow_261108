@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart'; // 순번 입력칸 숫자만 허용
 import 'package:file_picker/file_picker.dart';
 import '../services/list_file_service.dart';
+import '../services/list_position_service.dart';
+import '../services/external_app.dart';
 import 'run_counter_panel.dart';
 import 'counter_box.dart';
 import 'list_period_box.dart';
@@ -27,14 +29,14 @@ import 'text_format_toolbox.dart';
 class ListSidebarItem {
   String text;
   bool collapsed = false; // 긴 항목 접기 상태 (파일 항목 블록의 [FOLDED] 줄로 저장)
-  final Key id; // 각 항목의 고유 식별자
+  final GlobalKey id; // 각 항목의 고유 식별자 (GlobalKey: 마지막 선택 위치로 스크롤할 때 자리를 찾는다)
   // 글자마다 서식을 기억한다 (파일 항목 블록의 [SPAN] 줄로 저장)
   final StyledTextController controller; // 텍스트 꼬임 방지
   // 키보드 ↑↓로 선택을 옮길 때 이 항목 입력칸에 포커스를 준다 (v1.17.0)
   final FocusNode focusNode = FocusNode();
 
   ListSidebarItem({this.text = ""})
-    : id = UniqueKey(),
+    : id = GlobalKey(),
       controller = StyledTextController(text: text);
 }
 
@@ -234,9 +236,23 @@ class _ListSidebarState<T extends ListSidebarItem>
     if (event is! KeyDownEvent && event is! KeyRepeatEvent) {
       return KeyEventResult.ignored;
     }
-    if (!_arrowKeys.contains(event.logicalKey)) return KeyEventResult.ignored;
     final primary = FocusManager.instance.primaryFocus;
     final inText = _items.any((x) => identical(x.focusNode, primary));
+    // v1.19.0 Home/End = 항목 글 전체의 맨 앞/맨 끝 (여러 줄이어도, 사용자 선택). Shift면 거기까지 선택.
+    final end = event.logicalKey == LogicalKeyboardKey.end;
+    if (end || event.logicalKey == LogicalKeyboardKey.home) {
+      final context = primary?.context;
+      if (!inText || context == null) return KeyEventResult.ignored;
+      Actions.maybeInvoke(
+        context,
+        ExtendSelectionToDocumentBoundaryIntent(
+          forward: end,
+          collapseSelection: !HardwareKeyboard.instance.isShiftPressed,
+        ),
+      );
+      return KeyEventResult.handled;
+    }
+    if (!_arrowKeys.contains(event.logicalKey)) return KeyEventResult.ignored;
     return inText ? KeyEventResult.ignored : KeyEventResult.handled;
   }
 
@@ -455,6 +471,7 @@ class _ListSidebarState<T extends ListSidebarItem>
       if (mounted) setState(() {});
       widget.onFilePathChanged(file.path);
       widget.onItemsChanged(_items);
+      _savePosition(); // 순서·글이 바뀐 채 저장되면 위치도 맞춘다
       if (mounted) {
         await _showSaveSuccessDialog(
           path: file.path,
@@ -574,6 +591,59 @@ class _ListSidebarState<T extends ListSidebarItem>
       widget.onLoadDirectoryChanged(file.parent.path);
       widget.onRunRecordsChanged();
       widget.onSelectItem?.call("");
+      if (_listScroll.hasClients) _listScroll.jumpTo(0);
+      await _restorePosition();
+    }
+  }
+
+  /// 항목을 선택 상태로 하고, 열린 파일이 있으면 그 파일의 마지막 선택 위치로 기억한다 (v1.19.0)
+  void _select(T item) {
+    if (identical(_styleTarget, item)) return;
+    setState(() => _styleTarget = item);
+    _savePosition();
+  }
+
+  void _savePosition() {
+    final path = _currentFilePath, item = _styleTarget;
+    final index = item == null ? -1 : _items.indexOf(item);
+    if (path == null || index < 0) return;
+    ListPositionService.save(path, index, item!.controller.text);
+  }
+
+  /// 위치로 스크롤할 때 선택 항목을 놓을 자리 (0 = 맨 위, 1 = 맨 아래)
+  static const double restoreAlignment = 0.3;
+
+  /// 마지막에 선택했던 항목을 선택 상태로 하고 그 자리로 스크롤한다. 순서는 바꾸지 않는다.
+  Future<void> _restorePosition() async {
+    final path = _currentFilePath;
+    if (path == null) return;
+    final items = _items;
+    final index = await ListPositionService.load(path, [
+      for (final item in items) item.controller.text,
+    ]);
+    // 읽는 동안 다른 파일을 열었거나 사용자가 이미 골랐으면 그대로 둔다
+    if (index == null || !mounted || _currentFilePath != path) return;
+    if (_styleTarget != null || index >= _items.length) return;
+    final target = _items[index];
+    setState(() => _styleTarget = target);
+    // 항목 높이가 제각각이라 먼저 비율로 어림해 뛰고, 보일 때까지 한 화면씩 다가간다
+    for (var step = 0; step <= _items.length; step++) {
+      await WidgetsBinding.instance.endOfFrame;
+      if (!mounted || !identical(_styleTarget, target)) return;
+      final found = target.id.currentContext;
+      if (found != null && found.mounted) {
+        await Scrollable.ensureVisible(found, alignment: restoreAlignment);
+        return;
+      }
+      if (!_listScroll.hasClients) return;
+      final pos = _listScroll.position;
+      final firstBuilt = _items.indexWhere((x) => x.id.currentContext != null);
+      final to = step == 0
+          ? pos.maxScrollExtent * index / _items.length
+          : pos.pixels +
+                (index < firstBuilt ? -1 : 1) * pos.viewportDimension;
+      _listScroll.jumpTo(to.clamp(0.0, pos.maxScrollExtent));
+      setState(() {});
     }
   }
 
@@ -582,7 +652,7 @@ class _ListSidebarState<T extends ListSidebarItem>
     final folderPath = filePath == null
         ? await _localPath
         : Directory(filePath).parent.path;
-    await Process.run('explorer.exe', [folderPath.replaceAll('/', '\\')]);
+    await ExternalApp.open('explorer.exe', [folderPath.replaceAll('/', '\\')]);
   }
 
   @override
@@ -647,6 +717,7 @@ class _ListSidebarState<T extends ListSidebarItem>
       );
     }
 
+    _restorePosition(); // 닫았다 다시 연 사이드바도 마지막 선택 위치로
     _titleController.addListener(() {
       widget.onTitleChanged(_titleController.text);
       // 제목이 비었다/생겼다가 바뀔 때만 다시 그려 실행 화살표 켜짐을 맞춘다
@@ -1112,7 +1183,7 @@ class _ListSidebarState<T extends ListSidebarItem>
               // 접힌 상태: 첫 줄만 보이고, 누르면 펼쳐서 편집한다
               GestureDetector(
                 onTap: () {
-                  setState(() => _styleTarget = item);
+                  _select(item);
                   _setCollapsed(item, false);
                 },
                 child: SizedBox(
@@ -1131,14 +1202,12 @@ class _ListSidebarState<T extends ListSidebarItem>
               // 포커스를 받으면(클릭·드래그 선택) 서식 툴박스 대상이 된다
               Focus(
                 onFocusChange: (focused) {
-                  if (focused && !identical(_styleTarget, item)) {
-                    setState(() => _styleTarget = item);
-                  }
+                  if (focused) _select(item);
                 },
                 child: TextField(
                   controller: item.controller,
                   focusNode: item.focusNode,
-                  onTap: () => setState(() => _styleTarget = item),
+                  onTap: () => _select(item),
                   onChanged: (val) {
                     // 입력 중 한 줄을 넘으면 접기 버튼이 나타나도록 다시 그린다
                     setState(() => item.text = val);

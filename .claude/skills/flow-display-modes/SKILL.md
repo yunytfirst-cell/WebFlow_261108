@@ -167,3 +167,17 @@ main.dart에서 trip은 `switch` 앞에서 `TripModeView`로 먼저 돌려준다
 
 ### URL 모드 실제 확인 방법 (v1.18.0)
 - 설정 파일 `OneDrive\문서\FlowSettings\trip_background.json`을 scratchpad에 백업 → **Python `json.dump`로** `mode:url`, `urls:[짧은 mp4 2개(w3schools mov_bbb.mp4 10초, movie.mp4 12초)]` 저장(bash printf로 쓰면 경로 `\` 이스케이프가 깨져 JSON 읽기 실패 → 조용히 빈 값 → 하늘만 보임) → `run_app.py --skip-build` → PrintWindow 캡처(창 제목 `Flow v1.18.0`) → 재생 버튼(타이머 정지면 영상도 멈춤)을 PostMessage로 누르고 3초마다 캡처 → 토끼→곰→(검은 화면 약 1초)→토끼 확인 → 백업 되돌리기.
+
+## 액자 종류·볼록 렌즈·영상 끌어 옮기기 (v1.19.0, 2026-12-14 사용자 지시)
+- 지시: "전철 창문, 잠수함 둥근 창문 3D, 비행기 조종석 창문 모두 만들어 설정창에서 변경, 볼록한 렌즈 ON/OFF" + "액자 안 영상 위치를 좌우상하 마우스로 이동".
+- 파일: `lib/widgets/modes/trip_frame.dart` — `TripFrame`(airplane·train·submarine·cockpit: 이름·아이콘·그림·크기·유리 자리·AD 원호), `TripGlass`(유리 모양 자르기 + 렌즈, 파일·URL 공통), `TripPan`(위치 계산). 새 액자 = enum에 한 줄 + pubspec assets + PNG.
+- 저장: `trip_background.json`에 `frame`(이름)·`lens`·`panX`·`panY`(-1~1). 없으면 비행기·끔·가운데(예전 파일 호환).
+- **액자 그림 만들기**: Runway(app.runwayml.com → Tool → Image, GPT Image 2.6 Sunburst, 장수 4 → **1**, 장당 약 11크레딧)에서 "유리는 flat solid chroma green #00FF00, 반사 없음, 정면(orthographic)" 프롬프트 → Download → `tools/trip_frame/src_<이름>.png` → `python tools/trip_frame/cut_frames.py`가 초록(큰 덩어리만 — 계기판 초록 불빛은 남김)을 뚫고 유리 안 그늘·바깥 흐림을 넣는다. 출력된 glass 수치를 enum에 옮긴다.
+  - 사용자 지시 "Runway에서 만들어라, 이미 PC에 로그인되어 있다": Runway MCP가 안 잡히면(ToolSearch `+runway` 결과 없음) 다른 방법으로 바꾸지 말고 **claude-in-chrome으로 로그인된 웹**을 쓴다. 3장 한 번에 성공, 약 5분.
+  - 프롬프트 칸은 빈 오른쪽을 누른다(가운데 "add image references" 글자를 누르면 참조 창이 열린다).
+  - 조종석은 원본 좌우를 8.5%씩 잘라 앞창을 키운다(세로로 긴 앱 창에서는 가로로 긴 액자가 작게 보임 — 전체 화면에서 크다).
+- 볼록 렌즈(사용자 선택 "볼록 유리 느낌"): 영상 1.06배 + 가장자리 어둠 0.5 + 왼쪽 위 반사광 0.34 + 오른쪽 아래 0.14. 진짜 왜곡 아님(윈도우 Skia에서는 외부 영상 텍스처에 셰이더를 못 씀).
+- 위치: 끌면 `TripPan.drag`, 놓으면 저장. 짧게 누르면 카운트. 넘치는 여유가 없는 쪽은 창의 18%(`minTravel`)까지 움직이며 **빈틈이 안 보일 만큼만 확대**. URL은 같은 식을 coverScript가 쓰고 `panScript`로 보낸다(끄는 중에는 마지막 위치만). 설정 '영상 가운데로'(옮겼을 때만 보임)로 되돌림.
+- AD 원호 수치는 TripUrlWindow 상수에서 `TripFrame.dockCenter·dockClosed·dockOpen`으로 옮김(비행기 값 그대로).
+- 실제 확인: trip_background.json 백업 → frame·lens 바꿔 `run_app.py --skip-build` → PrintWindow 캡처 → 복원. 끌기는 PostMessage를 **쉬지 않고** 보낸다(사이에 sleep을 넣으면 실제 마우스가 창 밖이라 WM_MOUSELEAVE로 끊겨 안 움직인 것처럼 보임).
+- 테스트 `test/trip_frame_test.dart`(유리 덮음·빈틈 없음·저장·끌기·설정).

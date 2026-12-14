@@ -1,8 +1,10 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:ui' show Offset;
 import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
+import '../widgets/modes/trip_frame.dart';
 
 /// Trip 모드 창문 안 영상 목록 (설정 '여행배경').
 /// v1.17.0 사용자 지시 "폴더만 설정하면 폴더 안의 모든 동영상을 연속해서, 파일 선택이면 선택한 파일만 연속해서".
@@ -19,11 +21,19 @@ class TripBackground {
   final TripSource mode;
   final List<String> urls;
 
+  /// 액자 종류·볼록 렌즈·액자 안 영상 위치(가로·세로 -1~1, 0 = 가운데) (v1.19.0)
+  final TripFrame frame;
+  final bool lens;
+  final Offset pan;
+
   const TripBackground({
     this.folder = '',
     this.files = const [],
     this.mode = TripSource.file,
     this.urls = const [],
+    this.frame = TripFrame.airplane,
+    this.lens = false,
+    this.pan = Offset.zero,
   });
 
   /// URL 모드이고 주소가 있으면 URL로 재생
@@ -34,11 +44,17 @@ class TripBackground {
     List<String>? files,
     TripSource? mode,
     List<String>? urls,
+    TripFrame? frame,
+    bool? lens,
+    Offset? pan,
   }) => TripBackground(
     folder: folder ?? this.folder,
     files: files ?? this.files,
     mode: mode ?? this.mode,
     urls: urls ?? this.urls,
+    frame: frame ?? this.frame,
+    lens: lens ?? this.lens,
+    pan: pan ?? this.pan,
   );
 
   static const TripBackground none = TripBackground();
@@ -103,11 +119,14 @@ class TripBackground {
       other.folder == folder &&
       listEquals(other.files, files) &&
       other.mode == mode &&
-      listEquals(other.urls, urls);
+      listEquals(other.urls, urls) &&
+      other.frame == frame &&
+      other.lens == lens &&
+      other.pan == pan;
 
   @override
   int get hashCode =>
-      Object.hash(folder, Object.hashAll(files), mode, Object.hashAll(urls));
+      Object.hash(folder, Object.hashAll(files), mode, Object.hashAll(urls), frame, lens, pan);
 }
 
 /// [TripBackground]를 문서 폴더의 FlowSettings/trip_background.json에 저장한다. 없거나 깨졌으면 빈 값.
@@ -120,6 +139,9 @@ class TripBackgroundSettings {
   static const String filesKey = 'files';
   static const String modeKey = 'mode'; // 'file' | 'url' (v1.18.0, 없으면 file)
   static const String urlsKey = 'urls';
+  // v1.19.0 (없으면 비행기 창문·렌즈 끔·가운데)
+  static const String frameKey = 'frame', lensKey = 'lens';
+  static const String panXKey = 'panX', panYKey = 'panY';
 
   /// 테스트에서 저장 위치를 바꿀 때 쓴다.
   static Directory? overrideDirectory;
@@ -141,11 +163,16 @@ class TripBackgroundSettings {
       final files = data[filesKey];
       final legacy = data[pathKey];
       final urls = data[urlsKey];
+      double pan(String key) =>
+          data[key] is num ? (data[key] as num).toDouble() : 0;
       return TripBackground(
         mode: data[modeKey] == TripSource.url.name
             ? TripSource.url
             : TripSource.file,
         urls: urls is List ? urls.whereType<String>().toList() : const [],
+        frame: TripFrame.byName(data[frameKey]),
+        lens: data[lensKey] == true,
+        pan: TripPan.clamp(Offset(pan(panXKey), pan(panYKey))),
         folder: folder is String ? folder : '',
         files: files is List
             ? files.whereType<String>().toList()
@@ -166,6 +193,10 @@ class TripBackgroundSettings {
           filesKey: value.files,
           modeKey: value.mode.name,
           urlsKey: value.urls,
+          frameKey: value.frame.name,
+          lensKey: value.lens,
+          panXKey: value.pan.dx,
+          panYKey: value.pan.dy,
         }),
       );
     } catch (e) {

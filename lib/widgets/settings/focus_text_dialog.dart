@@ -1,6 +1,6 @@
-import 'dart:io';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import '../../services/external_app.dart';
 import '../../services/focus_text_settings.dart';
 import '../focus_mode/focus_mode_steps.dart';
 
@@ -11,7 +11,7 @@ class FocusTextRow extends StatelessWidget {
   static Future<void> openFolder() async {
     final dir = await FocusTextSettings.folder();
     await FocusTextSettings.loadText(); // 파일이 없으면 기본 글로 만들어 둔다
-    await Process.run('explorer', [dir.path.replaceAll('/', '\\')]);
+    await ExternalApp.open('explorer.exe', [dir.path.replaceAll('/', '\\')]);
   }
 
   @override

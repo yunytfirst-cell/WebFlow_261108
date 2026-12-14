@@ -1,9 +1,9 @@
 import 'dart:async';
-import 'dart:math' as math;
 import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:webview_windows/webview_windows.dart';
+import '../widgets/modes/trip_frame.dart';
 import '../widgets/modes/trip_window.dart' show TripWindow;
 import 'glass_dock.dart';
 import 'trip_url_scripts.dart';
@@ -27,6 +27,13 @@ class TripUrlWindow extends StatefulWidget {
   /// (바깥 GestureDetector는 창문 크기 밖 누름을 버려 액자 밖으로 펼친 버튼이 안 눌린다)
   final VoidCallback? onTap;
 
+  /// 액자 종류·볼록 렌즈·영상 위치(-1~1), 액자를 끌 때 (v1.19.0)
+  final TripFrame frame;
+  final bool lens;
+  final Offset pan;
+  final GestureDragUpdateCallback? onPanUpdate;
+  final GestureDragEndCallback? onPanEnd;
+
   const TripUrlWindow({
     super.key,
     required this.urls,
@@ -34,16 +41,19 @@ class TripUrlWindow extends StatefulWidget {
     this.playing = true,
     this.showDock = true,
     this.onTap,
+    this.frame = TripFrame.airplane,
+    this.lens = false,
+    this.pan = Offset.zero,
+    this.onPanUpdate,
+    this.onPanEnd,
   });
 
   /// 유리 버튼 묶음 원호 (v1.18.3 사용자 시안 ②, 모두 액자 폭 대비). 사용자 화면 캡처(액자 376px)에서 잰 값:
   /// 액자 오른쪽 아래 곡선 홈의 원 중심 (0.529, 0.771)·반지름 0.388([dockClosedRadius]) —
   /// 접힌 AD는 화살표 1이 가리킨 40°. 펼친 바는 사용자가 빨갛게 표시한 액자 바깥 오른쪽 아래
   /// (반지름 0.515, 36°)로 옮겨 가며 원호를 따라 위·아래로 펼쳐진다.
-  static const double dockArcCenterX = 0.529, dockArcCenterY = 0.771;
-  static const double dockClosedRadius = 0.388, dockClosedDegrees = 40;
-  static const double dockOpenRadius = 0.515, dockOpenDegrees = 36;
-
+  /// v1.19.0부터 액자마다 다르므로 수치는 [TripFrame.dockArc]에 있다.
+  ///
   /// 펼친 바가 액자 밖으로 나가도 그리고 누를 수 있는 영역 (액자 크기 대비, [_HitBeyondStack])
   static const double dockAreaScale = 1.3;
 
@@ -114,6 +124,7 @@ class _TripUrlWindowState extends State<TripUrlWindow> {
     await _run(TripUrlScripts.autoSkipScript);
     await _run(TripUrlScripts.coverScript);
     await _run(TripUrlScripts.zoomScript(_zoom));
+    await _run(TripUrlScripts.panScript(widget.pan));
     await _run(TripUrlScripts.soundScript(_sound));
     _advancing = false;
   }
@@ -145,6 +156,20 @@ class _TripUrlWindowState extends State<TripUrlWindow> {
     } else if (old.playing != widget.playing) {
       _run(TripUrlScripts.pauseScript(!widget.playing));
     }
+    if (old.pan != widget.pan) _sendPan();
+  }
+
+  /// 끄는 동안 위치를 페이지로 보낸다. 앞의 것이 끝나기 전에 온 위치는 마지막 것만 보낸다
+  bool _panBusy = false;
+  Future<void> _sendPan() async {
+    if (_panBusy || !_ready) return;
+    _panBusy = true;
+    Offset sent;
+    do {
+      sent = widget.pan;
+      await _run(TripUrlScripts.panScript(sent));
+    } while (mounted && sent != widget.pan);
+    _panBusy = false;
   }
 
   @override
@@ -166,20 +191,10 @@ class _TripUrlWindowState extends State<TripUrlWindow> {
   }
 
   Widget _dock(double size, double w, double h) {
-    const deg = math.pi / 180;
     return GlassDock(
       size: size,
       area: Size(w, h) * TripUrlWindow.dockAreaScale,
-      arc: DockArc(
-        center: Offset(
-          w * TripUrlWindow.dockArcCenterX,
-          w * TripUrlWindow.dockArcCenterY,
-        ),
-        closedRadius: w * TripUrlWindow.dockClosedRadius,
-        closedAngle: TripUrlWindow.dockClosedDegrees * deg,
-        openRadius: w * TripUrlWindow.dockOpenRadius,
-        openAngle: TripUrlWindow.dockOpenDegrees * deg,
-      ),
+      arc: widget.frame.dockArc(w),
       expanded: _dockOpen,
       anchor: GlassDockItem(
         key: const ValueKey('tripUrlAd'),
@@ -224,7 +239,7 @@ class _TripUrlWindowState extends State<TripUrlWindow> {
   @override
   Widget build(BuildContext context) {
     final w = widget.width;
-    final h = w / TripWindow.aspectRatio;
+    final h = w / widget.frame.aspectRatio;
     final btn = GlassDock.sizeFor(MediaQuery.sizeOf(context));
     // v1.18.4: 바깥 = 영역 밖 누름도 받는 Stack. 창문(w×h)이 크기를 정하고, 유리 버튼 묶음은 그 위에
     // 액자보다 넓은 영역(dockAreaScale)으로 겹쳐 그린다 → 사이드바·집중모드 화면 아래에 그대로 깔린다
@@ -239,8 +254,9 @@ class _TripUrlWindowState extends State<TripUrlWindow> {
             fit: StackFit.expand,
             children: [
               // 1. 유리 모양으로 자른 웹 화면 — 누름은 받지 않고(카운트는 액자가 받음) 화면만 보인다
-              ClipPath(
-                clipper: _GlassClipper(),
+              TripGlass(
+                frame: widget.frame,
+                lens: widget.lens,
                 child: IgnorePointer(
                   child: _ready && !_failed
                       ? Webview(_controller)
@@ -259,7 +275,9 @@ class _TripUrlWindowState extends State<TripUrlWindow> {
               // 2. 액자 (유리 부분은 투명). 그림이 영역 전체라 누르면 Trip 모드 카운트가 오른다
               GestureDetector(
                 onTap: widget.onTap,
-                child: Image.asset(TripWindow.frameAsset, fit: BoxFit.fill),
+                onPanUpdate: widget.onPanUpdate,
+                onPanEnd: widget.onPanEnd,
+                child: Image.asset(widget.frame.asset, fit: BoxFit.fill),
               ),
             ],
           ),
@@ -302,12 +320,4 @@ class _RenderHitBeyondStack extends RenderStack {
     }
     return false;
   }
-}
-
-class _GlassClipper extends CustomClipper<Path> {
-  @override
-  Path getClip(Size size) => TripWindow.glassPath(size.width);
-
-  @override
-  bool shouldReclip(covariant CustomClipper<Path> oldClipper) => false;
 }

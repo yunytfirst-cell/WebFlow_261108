@@ -29,5 +29,10 @@
         ]
       }
     ]
+  },
+  "permissions": {
+    "allow": [
+      "ClaudeInChromeDomain(app.runwayml.com)"
+    ]
   }
 }

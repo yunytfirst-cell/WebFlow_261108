@@ -1,5 +1,6 @@
 import 'dart:io';
 import 'package:flutter/foundation.dart';
+import 'external_app.dart';
 
 /// 프로젝트 폴더의 `버전관리.txt`(사용자 메모: 수정사항 → 최근 수정사항 → 수정진행완료)를 연다 (v1.17.2).
 /// 바탕화면 바로가기 앱은 문서\FlowApp에서 실행되어 프로젝트 폴더를 모르므로 경로를 고정한다(사용자 선택).
@@ -14,7 +15,7 @@ class VersionNotes {
       return false;
     }
     try {
-      await Process.start('notepad', [filePath]);
+      await ExternalApp.open('notepad.exe', [filePath]);
       return true;
     } catch (e) {
       debugPrint('버전관리.txt 열기 에러: $e');

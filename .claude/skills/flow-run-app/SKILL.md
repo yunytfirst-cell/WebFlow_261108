@@ -49,3 +49,8 @@ python tools/run_app.py --skip-build # 빌드 없이 바로 실행
 
 - 배포용 단일 exe는 flow-build-exe 스킬(`python tools/build_exe.py`).
 - 웹 빌드(`tools/preview_web.py`)는 사용자가 명시적으로 "브라우저/웹 빌드"를 요청할 때만 쓴다. 웹에서는 저장·불러오기·폴더관리·창 관리·단축키가 동작하지 않는다.
+
+## 도스창(콘솔)이 뜨지 않게 (v1.19.0, 2026-12-14 사용자 지시)
+- 확인 결과: 앱은 WIN32(창 전용)라 스스로 콘솔을 만들지 않는다. 실행 50초 동안 flow.exe 아래 프로세스는 `msedgewebview2.exe`뿐(psutil 감시) — 도스창 없음. `main.cpp` 콘솔은 디버거로 실행할 때만.
+- 규칙: 메모장·탐색기 등 바깥 프로그램은 **`ExternalApp.open`(lib/services/external_app.dart, detached = 콘솔 없음)으로만** 연다. `test/external_app_test.dart`가 lib의 Process 직접 실행을 막는다.
+- 앱 사용 중 도스창이 보이면 Claude가 돌리는 빌드·훅일 수 있다 → 창 제목을 받아 어느 프로그램인지 먼저 확인.
