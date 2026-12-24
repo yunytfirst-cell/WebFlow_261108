@@ -26,6 +26,19 @@ description: Flow 메인 화면 표시 모드(normal·infoBar·timeline·slim·t
 
 main.dart에서 trip은 `switch` 앞에서 `TripModeView`로 먼저 돌려준다(switch의 `case DisplayMode.trip`은 normal과 같이 묶어 둔 자리 채우기).
 
+## 타이머·Daily·마지막 위치 규칙 모음 (2026-12-24 능력 평가 뒤 한 곳에 모음, 맡은 팀 T2 타이머 · T1 스케줄)
+흩어져 있던 규칙의 빠른 표. 자세한 이유·역사는 오른쪽 칸의 원래 절을 연다. 값은 코드 기준(2026-12-24 다시 셈).
+| 규칙 | 값·동작 | 코드 근거 | 원래 절 |
+|---|---|---|---|
+| slim 화면 | 타이머 시작 **60초 뒤**, 재생 중일 때만(그 전엔 normal). 시작 초는 모드를 slim으로 바꿀 때 기억 | `main.dart:1170`, `:611` | 위 모드 표 |
+| 리셋 | 남은 시간 처음으로 + 멈춤 + 영상(PC 배경·Trip)도 0초, 물 표시 0 | `main.dart:588-592` `_resetTimer` | 아래 '영상은 타이머를 따른다'(v1.14.10) |
+| 재생·멈춤 ↔ 영상 | ▶ = 영상 재생, ⏸·시간 끝 = 그 자리 멈춤 | `main.dart:582` `_syncBgVideoPlaying` | 같은 줄 |
+| 재생 중 어둡게 | 하단 버튼·접기·전체 화면 버튼 **21%**(0.35 → v1.16.7 0.21), 0.3초, 마우스 올리면 1.0, 재생 버튼 안 물은 안 어둡게 | `dim_when_playing.dart:34` | `flow-top-bar` '재생하면 접고 어둡게' |
+| Daily 박스 재생 중 | 바탕 12%·글자 80% | `daily_schedule_box.dart:25,28` | `flow-top-bar` 'Daily 박스도 재생 중 어둡게' |
+| Daily `:` 깜빡임 | 짝수 초 보임·홀수 초 투명, 타이머 따로 없음(main 1초 `_currentTime`) | `daily_schedule_box.dart:8`, `main.dart:295-298` | `flow-top-bar` 'Daily 시계' |
+| 리스트 마지막 위치 | 선택은 `_select`로만, `문서/FlowSettings/list_positions.json` 최근 200개, 다시 열면 선택 + 위에서 30% 스크롤(순서는 안 바꿈) | `list_position_service.dart:10-14`, `list_sidebar.dart:614` | `flow-list-sidebars` `references/사이드바-화면규격.md` '마지막 선택 위치' |
+- 이 표의 값을 바꾸면 원래 절과 이 표를 함께 고친다(한쪽만 고치면 평가에서 틀림).
+
 ## Trip 창문 규격 (v1.14.5: 사용자 사진에서 잘라 낸 PNG 액자)
 - **사용자 지적 (2026-12-07)**: "첨부한 액자 형태만 이미지를 캡처해서 사용하면 되지 않나? 첨부 이미지와 너무 차이가 심하다."
   - 원인: v1.14.0~1.14.4에서 액자를 코드(그라데이션 여러 겹)와 Figma로 흉내 냈다. 사진의 조명과 질감은 이 방식으로 맞출 수 없었다.
