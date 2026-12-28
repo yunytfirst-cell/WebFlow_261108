@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'dart:math' as math;
 import '../models/clock_marker.dart';
 import '../models/design_theme.dart';
+import 'deep_think_text.dart';
 
 class ClockDisplay extends StatelessWidget {
   final String timeString;
@@ -22,6 +23,11 @@ class ClockDisplay extends StatelessWidget {
     this.markers = const [],
     required this.theme,
   });
+
+  /// 'Deep Think 3Hour' 글자: 시간 숫자(원 × 0.22)의 약 1/3 크기, 원 가운데에서 위로 원 × 0.2, 최대 폭 원 × 0.6
+  static const double deepThinkFontRatio = 0.075;
+  static const double deepThinkOffset = 0.2;
+  static const double deepThinkWidth = 0.6;
 
   @override
   Widget build(BuildContext context) {
@@ -129,6 +135,23 @@ class ClockDisplay extends StatelessWidget {
                           blurRadius: 4,
                         ),
                       ],
+                    ),
+                  ),
+                ),
+              ),
+
+              // 3-0. 시간 위 문구 (v1.20.0, '3H'만 빨강)
+              Transform.translate(
+                offset: Offset(0, -circleSize * deepThinkOffset),
+                child: SizedBox(
+                  width: circleSize * deepThinkWidth,
+                  child: DeepThinkText(
+                    DeepThinkText.clockText,
+                    style: TextStyle(
+                      fontSize: circleSize * deepThinkFontRatio,
+                      fontWeight: FontWeight.w700,
+                      color: theme.textColor.withValues(alpha: 0.8),
+                      letterSpacing: 1.0,
                     ),
                   ),
                 ),

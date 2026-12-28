@@ -194,3 +194,9 @@ main.dart에서 trip은 `switch` 앞에서 `TripModeView`로 먼저 돌려준다
 - AD 원호 수치는 TripUrlWindow 상수에서 `TripFrame.dockCenter·dockClosed·dockOpen`으로 옮김(비행기 값 그대로).
 - 실제 확인: trip_background.json 백업 → frame·lens 바꿔 `run_app.py --skip-build` → PrintWindow 캡처 → 복원. 끌기는 PostMessage를 **쉬지 않고** 보낸다(사이에 sleep을 넣으면 실제 마우스가 창 밖이라 WM_MOUSELEAVE로 끊겨 안 움직인 것처럼 보임).
 - 테스트 `test/trip_frame_test.dart`(유리 덮음·빈틈 없음·저장·끌기·설정).
+
+
+## 시계 원 안 'Deep Think 3Hour' (v1.20.0)
+- 사용자 지시 "화면 모드에서 원안의 시간 위쪽에 'Deep Think 3Hour' 글자중 '3H' 빨간색", 사용자 선택: 고정 문구, 크기 = 시간 숫자의 약 1/3.
+- `ClockDisplay`(normal·slim 첫 60초 공용) Stack에서 시간 글 다음·마커 앞에 `Transform.translate(0, -원×deepThinkOffset 0.2)` + 폭 원×0.6 + `DeepThinkText(clockText)` 글자 원×0.075(시간 0.22의 약 1/3) w700 textColor 0.8.
+- Trip 모드 문구 '2027 Deep Think 3Hour'는 flow-top-bar 'Deep Think 줄'. 테스트 `test/deep_think_test.dart`.

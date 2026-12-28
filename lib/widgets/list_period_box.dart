@@ -43,6 +43,8 @@ class ListPeriodBox extends StatelessWidget {
   static const startLabel = '시작날짜';
   static const daysLeftLabel = '남은일수';
   static const endLabel = '끝나는 날짜';
+  /// 남은일수 글자색 (v1.20.0 사용자 지시 "남은일수 D-day 컬러로 표시(분홍색)", 두 리스트)
+  static const Color daysLeftColor = Colors.pinkAccent;
   static const pickTooltip = '눌러서 날짜 고르기 (길게 누르면 지우기)';
 
   static const double radius = 14;
@@ -110,7 +112,12 @@ class ListPeriodBox extends StatelessWidget {
     ),
   );
 
-  Widget _valueBox(String text, {VoidCallback? onTap, VoidCallback? onLong}) {
+  Widget _valueBox(
+    String text, {
+    VoidCallback? onTap,
+    VoidCallback? onLong,
+    Color color = Colors.white,
+  }) {
     final box = Container(
       height: _sz(valueHeight),
       alignment: Alignment.center,
@@ -123,7 +130,7 @@ class ListPeriodBox extends StatelessWidget {
         child: Text(
           text,
           style: TextStyle(
-            color: Colors.white,
+            color: color,
             fontSize: _sz(valueFontSize),
             fontFeatures: const [FontFeature.tabularFigures()],
           ),
@@ -208,7 +215,10 @@ class ListPeriodBox extends StatelessWidget {
                   ),
                 ),
                 SizedBox(width: _sz(columnGap)),
-                _column(daysLeftLabel, _valueBox(period.daysLeftLabel(now))),
+                _column(
+                  daysLeftLabel,
+                  _valueBox(period.daysLeftLabel(now), color: daysLeftColor),
+                ),
                 SizedBox(width: _sz(columnGap)),
                 _column(
                   endLabel,

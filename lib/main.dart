@@ -774,6 +774,7 @@ class _MainAreaState extends State<MainArea> with WindowListener {
                                           showDailyScheduleBox:
                                               _showDailyScheduleBox,
                                           showGoalBars: showGoalBars,
+                                          showDeepThink: !showGoalBars,
                                         ),
                                         // v1.16.9: 재생 중 Daily 박스 어둡게 → 재생 상태만 따로 듣는다
                                         child: ValueListenableBuilder<bool>(
@@ -796,6 +797,8 @@ class _MainAreaState extends State<MainArea> with WindowListener {
                                                 theme: _currentTheme,
                                                 sidebarTitle: _sidebarTitle,
                                                 showGoalBars: showGoalBars,
+                                                // v1.20.0: Trip 모드 Daily 박스 아래 '2027 Deep Think 3Hour'
+                                                showDeepThink: !showGoalBars,
                                                 showDailyScheduleBox:
                                                     _showDailyScheduleBox,
                                                 dailySchedule: _dailySchedule,

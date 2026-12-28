@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'deep_think_text.dart';
 import 'list_sidebar.dart';
 import '../models/design_theme.dart';
 import 'top_bar_ticker.dart';
@@ -50,7 +51,16 @@ class TopBar extends StatefulWidget implements PreferredSizeWidget {
     this.onCloseDailyScheduleBox,
     this.onOpenDailyScheduleEditor,
     this.playing = false,
+    this.showDeepThink = false,
   });
+
+  /// Daily 박스 아래 '2027 Deep Think 3Hour' 줄 (v1.20.0, Trip 모드)
+  final bool showDeepThink;
+
+  /// 그 줄 높이·글자 크기·아래 간격
+  static const double deepThinkHeight = 34.0;
+  static const double deepThinkFontSize = 24.0;
+  static const double deepThinkGap = 10.0;
 
   @override
   State<TopBar> createState() => _TopBarState();
@@ -119,10 +129,12 @@ class TopBar extends StatefulWidget implements PreferredSizeWidget {
     double maxHeight, {
     required bool showDailyScheduleBox,
     bool showGoalBars = true,
+    bool showDeepThink = false,
   }) {
     final double bar = tickerBarHeightFor(maxWidth, maxHeight);
     return topGap +
         (showDailyScheduleBox ? dailyBoxHeight + dailyGap : 0.0) +
+        (showDeepThink ? deepThinkHeight + deepThinkGap : 0.0) +
         (showGoalBars ? bar * 2 + goalTickerGap : 0.0) +
         bottomGap;
   }
@@ -134,6 +146,7 @@ class TopBar extends StatefulWidget implements PreferredSizeWidget {
       maxHeight,
       showDailyScheduleBox: showDailyScheduleBox,
       showGoalBars: showGoalBars,
+      showDeepThink: showDeepThink,
     ),
   );
 }
@@ -262,6 +275,26 @@ class _TopBarState extends State<TopBar> {
         ),
       );
       children.add(const SizedBox(height: TopBar.dailyGap));
+    }
+    if (widget.showDeepThink) {
+      children.add(
+        SizedBox(
+          width: barWidth,
+          height: TopBar.deepThinkHeight,
+          child: Center(
+            child: DeepThinkText(
+              DeepThinkText.tripText,
+              style: TextStyle(
+                fontSize: TopBar.deepThinkFontSize,
+                fontWeight: FontWeight.w700,
+                color: widget.theme.textColor.withValues(alpha: 0.8),
+                letterSpacing: 1.0,
+              ),
+            ),
+          ),
+        ),
+      );
+      children.add(const SizedBox(height: TopBar.deepThinkGap));
     }
     if (widget.showGoalBars) {
       children.add(

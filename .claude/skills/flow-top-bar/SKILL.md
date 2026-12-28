@@ -41,7 +41,8 @@ description: Flow 메인 화면 왼쪽 세로 컨트롤 아이콘(ControlColumn,
   - 창이 낮으면 `FittedBox(scaleDown)`로 아이콘 7개를 줄인다(auto_layout_test가 800×400까지 설정 아이콘이 창 안인지 본다).
   - − 접기: `Visibility(maintainSize…)`로 자리는 두고 숨긴다(− 위치 그대로, 2026-11-24 규칙 유지).
 - **TopBar** (`lib/widgets/top_bar.dart`)는 아이콘 없이 위에서부터 `Column[ Daily 박스(있을 때) → 12 → 목표 박스 → 10 → STEP 박스 ]`, 위 여백 `topGap 24`, 아래 `bottomGap 8`.
-  - 높이 `TopBar.heightFor(maxWidth, maxHeight, showDailyScheduleBox:, showGoalBars:)` = 보이는 것만 더한다(Daily 76+12, 목표·STEP = 줄높이×2+10). main이 ScaledArea의 unscaledHeight로 쓴다.
+  - 높이 `TopBar.heightFor(maxWidth, maxHeight, showDailyScheduleBox:, showGoalBars:)` = 보이는 것만 더한다(Daily 76+12, 목표·STEP = 줄높이×2+10). main이 ScaledArea의 unscaledHeight로 쓴다. `showDeepThink:`(v1.20.0) 켜면 `deepThinkHeight 34 + deepThinkGap 10` 더함.
+  - **Deep Think 줄**(v1.20.0 사용자 지시 "액자모드 Daily 스케줄 표시 박스 밑에 '2027 Deep Think 3Hour' 글자중 '3H' 빨간색"): `TopBar(showDeepThink: !showGoalBars)` = Trip(액자) 모드에서만, Daily 박스+간격 바로 아래 가운데 `DeepThinkText(DeepThinkText.tripText)` 24 w700 textColor 0.8, 폭 barWidth·높이 34. heightFor·TopBar 두 곳에 같은 값을 넘긴다. 글 모양 공용 위젯 `lib/widgets/deep_think_text.dart`(고정 문구, '3H'만 `Colors.redAccent`, FittedBox scaleDown 한 줄).
   - 바 폭 `barWidthFor` = (maxWidth − 12×2).clamp(120, 900), 가운데 정렬. Daily·목표·STEP 셋 다 같은 폭(테스트).
   - 글자 `tickerFontSizeFor` = 예전 규칙(창 기준 base, 바 폭×0.045로 줄임, 최소 11), 줄 높이 = ×1.5. static이라 main도 높이를 미리 안다.
   - `showGoalBars` false(Trip 모드)면 목표·STEP을 그리지 않고 그 높이도 뺀다.
