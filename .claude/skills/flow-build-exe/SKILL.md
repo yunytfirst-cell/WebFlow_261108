@@ -123,6 +123,7 @@ host=github.com
 - 빌드 기록: v1.18.6+94 → "실행파일 만들고 바로가기 업데이트" = `--skip-build --install`(Release app.so 12:10:27 > 코드 커밋 12:09:56), 폴더형 설치본 FileVersion 1.18.6+94, 바로가기 대상 = `문서/FlowApp/Flow/flow.exe`, lnk 실행 창 제목 `Flow v1.18.6` 확인 (2026-12-10, 약 2분). `Stop-Process flow`가 다른 flow 프로세스(권한 다름)에서 "액세스 거부"를 내도 설치·실행에는 지장 없다 — 무시하고 창 제목으로 확인.
 - 빌드 기록: v1.20.0+96 → "수정사항 진행하고 바탕화면 바로가기 업데이트" = 커밋 → `run_app.py`(Release 새로 빌드) → `--skip-build --install`, FileVersion 1.20.0+96, 바로가기 대상 `문서/FlowApp/Flow/flow.exe`, lnk 실행 창 제목 `Flow v1.20.0` 확인 (2026-12-28, 약 2분). 수정과 바로가기를 한 번에 시키면 run_app 빌드를 재사용해 따로 빌드할 필요 없음.
 - 빌드 기록: v1.20.0+96 다시 요청(2026-12-28) → 앱 코드 커밋(14:46:54) 뒤 바뀐 것 없음·Release app.so(14:47:28)가 더 새것 → `--skip-build --install`만(약 1분), FileVersion 1.20.0+96·바로가기 대상·창 제목 `Flow v1.20.0` 확인. 코드가 안 바뀌었으면 설치본도 같은 버전이라는 것을 답에 알린다.
+- 빌드 기록: v1.20.1+97(2026-12-28) → run_app 빌드(app.so 15:19:36) > 코드 커밋(15:19:06) → `--skip-build --install`, FileVersion 1.20.1+97·바로가기 대상·창 제목 `Flow v1.20.1` 확인 (약 1분).
 - 빠른 방법(2026-11-25): `build/windows/x64/runner/Release/flow.exe` 시각이 마지막 앱 코드 커밋(`git log -1 --format=%cd -- lib pubspec.yaml windows assets`)보다 나중이면 `--skip-build`로 묶기만 한다(작업 끝마다 run_app.py가 이미 릴리스 빌드함). 아니면 그냥 `python tools/build_exe.py`.
 - 사용자는 "실행파일들것"처럼 줄여·오타로 요청하기도 한다 → "실행파일 만들 것"으로 보고 묻지 않고 이 절차를 실행한다.
 - 버전 확인은 `$v=(Get-Item dist\Flow.exe).VersionInfo; "$($v.FileVersion)"`처럼 문자열로 찍는다(`Select` 표 출력은 줄이 잘려 `1`만 보일 때가 있었음).
