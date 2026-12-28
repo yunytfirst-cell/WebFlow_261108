@@ -114,12 +114,15 @@ class MyApp extends StatelessWidget {
 
 class MainArea extends StatefulWidget {
   const MainArea({super.key});
+
+  /// 앱을 켤 때 타이머 기본 시간 (v1.20.1 사용자 지시 "설정의 타이머 시간 설정 기본 3:0:0") — 설정에서 바꾼 값은 그 실행 동안만.
+  static const int defaultTimerSeconds = 3 * 3600;
   @override
   State<MainArea> createState() => _MainAreaState();
 }
 
 class _MainAreaState extends State<MainArea> with WindowListener {
-  final ValueNotifier<int> _currentSecondsNotifier = ValueNotifier<int>(3600);
+  final ValueNotifier<int> _currentSecondsNotifier = ValueNotifier<int>(MainArea.defaultTimerSeconds);
   final ValueNotifier<int> _counterNotifier = ValueNotifier<int>(0);
   final ValueNotifier<double> _metaPointNotifier = ValueNotifier<double>(60.0);
   final ValueNotifier<double> _focusPercentageNotifier = ValueNotifier<double>(
@@ -128,7 +131,7 @@ class _MainAreaState extends State<MainArea> with WindowListener {
   final ValueNotifier<bool> _isRunningNotifier = ValueNotifier<bool>(false);
   final ValueNotifier<bool> _showMessageNotifier = ValueNotifier<bool>(false);
 
-  int _maxSeconds = 3600;
+  int _maxSeconds = MainArea.defaultTimerSeconds;
   Timer? _timer;
   Timer? _clockTimer;
   String _glowMessage = "내가 1조부자가 않이라니, 이상하다.";

@@ -195,6 +195,7 @@ main.dart에서 trip은 `switch` 앞에서 `TripModeView`로 먼저 돌려준다
 - 실제 확인: trip_background.json 백업 → frame·lens 바꿔 `run_app.py --skip-build` → PrintWindow 캡처 → 복원. 끌기는 PostMessage를 **쉬지 않고** 보낸다(사이에 sleep을 넣으면 실제 마우스가 창 밖이라 WM_MOUSELEAVE로 끊겨 안 움직인 것처럼 보임).
 - 테스트 `test/trip_frame_test.dart`(유리 덮음·빈틈 없음·저장·끌기·설정).
 
+- **타이머 기본 시간 = 3:00:00** (v1.20.1 사용자 지시 "설정의 타이머 시간 설정 기본 3:0:0"): `MainArea.defaultTimerSeconds = 3 * 3600` 한 곳 → `_maxSeconds`·`_currentSecondsNotifier` 처음 값. 설정에서 바꾼 값은 저장 안 함(그 실행 동안만, 사용자 선택). 시험 `test/default_timer_test.dart`.
 
 ## 시계 원 안 'Deep Think 3Hour' (v1.20.0)
 - 사용자 지시 "화면 모드에서 원안의 시간 위쪽에 'Deep Think 3Hour' 글자중 '3H' 빨간색", 사용자 선택: 고정 문구, 크기 = 시간 숫자의 약 1/3.

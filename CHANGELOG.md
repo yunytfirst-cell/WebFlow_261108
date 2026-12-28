@@ -2,6 +2,9 @@
 
 버전 = `큰.중간.작은+빌드` (규칙: `.claude/skills/flow-versioning/SKILL.md`). 새 버전이 맨 위에 온다.
 
+## 1.20.1 (+97) — 2026-12-28
+- 앱을 켤 때 타이머 기본 시간 1:00:00 → 3:00:00 (`MainArea.defaultTimerSeconds`).
+
 ## 1.20.0 (+96) — 2026-12-28
 - 끝장·알아차림 리스트 기간 박스의 남은일수(D-12)를 분홍 글자로 보여준다.
 - 보통 모드 시계 원 안 시간 위에 "Deep Think 3Hour", Trip(액자) 모드 Daily 박스 아래에 "2027 Deep Think 3Hour" — '3H'만 빨강.
