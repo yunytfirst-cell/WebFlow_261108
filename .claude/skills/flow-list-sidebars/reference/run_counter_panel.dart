@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../services/run_counter_service.dart';
+import '../engine/run_counter_service.dart';
 import 'counter_box.dart';
 
 class RunCounterPanel extends StatefulWidget {

@@ -1,5 +1,5 @@
-import 'package:flow/services/daily_schedule_service.dart';
-import 'package:flow/services/run_counter_service.dart';
+import 'package:flow/engine/daily_schedule_service.dart';
+import 'package:flow/engine/run_counter_service.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

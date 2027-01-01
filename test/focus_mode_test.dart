@@ -1,11 +1,11 @@
 import 'dart:io';
 
-import 'package:flow/services/focus_mode_settings.dart';
-import 'package:flow/services/focus_text_settings.dart';
-import 'package:flow/widgets/focus_mode/focus_mode_screen.dart';
-import 'package:flow/widgets/focus_mode/focus_mode_steps.dart';
-import 'package:flow/widgets/focus_mode/focus_sea_theme.dart';
-import 'package:flow/widgets/settings_dialog.dart';
+import 'package:flow/engine/focus_mode_settings.dart';
+import 'package:flow/engine/focus_text_settings.dart';
+import 'package:flow/client/focus_mode/focus_mode_screen.dart';
+import 'package:flow/common/focus_mode_steps.dart';
+import 'package:flow/client/focus_mode/focus_sea_theme.dart';
+import 'package:flow/client/settings_dialog.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';

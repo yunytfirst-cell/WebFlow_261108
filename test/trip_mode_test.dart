@@ -2,15 +2,15 @@ import 'dart:typed_data';
 import 'dart:ui' as ui;
 import 'dart:io';
 
-import 'package:flow/models/display_mode.dart';
-import 'package:flow/services/trip_background_settings.dart';
-import 'package:flow/widgets/modes/trip_mode_view.dart';
-import 'package:flow/widgets/modes/trip_window.dart';
-import 'package:flow/widgets/clay_button.dart';
-import 'package:flow/widgets/scaled_area.dart';
-import 'package:flow/widgets/set_group.dart';
-import 'package:flow/widgets/settings_dialog.dart';
-import 'package:flow/widgets/top_bar.dart';
+import 'package:flow/common/display_mode.dart';
+import 'package:flow/engine/trip_background_settings.dart';
+import 'package:flow/client/modes/trip_mode_view.dart';
+import 'package:flow/client/modes/trip_window.dart';
+import 'package:flow/client/clay_button.dart';
+import 'package:flow/client/scaled_area.dart';
+import 'package:flow/client/set_group.dart';
+import 'package:flow/client/settings_dialog.dart';
+import 'package:flow/client/top_bar.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 

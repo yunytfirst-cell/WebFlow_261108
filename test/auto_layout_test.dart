@@ -1,10 +1,10 @@
-import 'package:flow/models/design_theme.dart';
-import 'package:flow/widgets/awareness_list_sidebar.dart';
-import 'package:flow/widgets/goal_list_sidebar.dart';
-import 'package:flow/widgets/target_name_field.dart';
-import 'package:flow/widgets/control_column.dart';
-import 'package:flow/widgets/top_bar.dart';
-import 'package:flow/widgets/top_bar_ticker.dart';
+import 'package:flow/common/design_theme.dart';
+import 'package:flow/client/awareness_list_sidebar.dart';
+import 'package:flow/client/goal_list_sidebar.dart';
+import 'package:flow/client/target_name_field.dart';
+import 'package:flow/client/control_column.dart';
+import 'package:flow/client/top_bar.dart';
+import 'package:flow/client/top_bar_ticker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 

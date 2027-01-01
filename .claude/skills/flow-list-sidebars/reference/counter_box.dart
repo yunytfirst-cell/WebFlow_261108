@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../services/run_counter_service.dart';
+import '../engine/run_counter_service.dart';
 
 /// 실행 누적·목표수량이 함께 쓰는 작은 카운터 박스 (2026-11-30, 같은 모양 보장).
 /// `이름 (입력칸) (저장 날짜) 값이름 숫자 ↑↓` 한 줄, 화살표는 세로.

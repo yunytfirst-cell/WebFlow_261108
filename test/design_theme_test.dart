@@ -1,5 +1,5 @@
-import 'package:flow/models/design_theme.dart';
-import 'package:flow/widgets/clay_button.dart';
+import 'package:flow/common/design_theme.dart';
+import 'package:flow/client/clay_button.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 

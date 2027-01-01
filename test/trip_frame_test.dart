@@ -1,10 +1,10 @@
 import 'dart:io';
 import 'dart:ui' as ui;
-import 'package:flow/services/trip_background_settings.dart';
-import 'package:flow/trip_url/trip_url_scripts.dart';
-import 'package:flow/widgets/modes/trip_frame.dart';
-import 'package:flow/widgets/modes/trip_mode_view.dart';
-import 'package:flow/widgets/settings_dialog.dart';
+import 'package:flow/engine/trip_background_settings.dart';
+import 'package:flow/engine/trip_url_scripts.dart';
+import 'package:flow/client/modes/trip_frame.dart';
+import 'package:flow/client/modes/trip_mode_view.dart';
+import 'package:flow/client/settings_dialog.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 

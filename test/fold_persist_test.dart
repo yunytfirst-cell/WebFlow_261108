@@ -1,12 +1,12 @@
 import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
-import 'package:flow/services/list_file_service.dart';
-import 'package:flow/services/run_counter_service.dart';
-import 'package:flow/widgets/awareness_list_sidebar.dart';
-import 'package:flow/widgets/goal_list_sidebar.dart';
-import 'package:flow/widgets/target_name_field.dart';
-import 'package:flow/widgets/counter_box.dart';
+import 'package:flow/engine/list_file_service.dart';
+import 'package:flow/engine/run_counter_service.dart';
+import 'package:flow/client/awareness_list_sidebar.dart';
+import 'package:flow/client/goal_list_sidebar.dart';
+import 'package:flow/client/target_name_field.dart';
+import 'package:flow/client/counter_box.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 

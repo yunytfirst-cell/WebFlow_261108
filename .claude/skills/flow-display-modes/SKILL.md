@@ -1,6 +1,6 @@
 ---
 name: flow-display-modes
-description: Flow 메인 화면 표시 모드(normal·infoBar·timeline·slim·trip)와 Trip 모드 비행기 창문·설정 '여행배경'(TripView 영상)을 만들거나 고칠 때 먼저 불러온다. lib/models/display_mode.dart, lib/widgets/modes/, trip_background_settings.dart, "모드", "Slim", "Trip", "비행기 창", "여행배경" 요청에 사용한다.
+description: Flow 메인 화면 표시 모드(normal·infoBar·timeline·slim·trip)와 Trip 모드 비행기 창문·설정 '여행배경'(TripView 영상)을 만들거나 고칠 때 먼저 불러온다. lib/common/display_mode.dart, lib/client/modes/, trip_background_settings.dart, "모드", "Slim", "Trip", "비행기 창", "여행배경" 요청에 사용한다.
 ---
 
 # Flow 표시 모드
@@ -10,7 +10,7 @@ description: Flow 메인 화면 표시 모드(normal·infoBar·timeline·slim·t
 - 찾기로 끝내지 않는다: 만들었을 때 효과를 **수치화**(고객 수·전환율·매출·비용·마진, 근거·가정 표시). **마진 50% 이상이 아니면 만들지 않는다.**
 - **공통 규칙(Mother)**: 시작 전 `C:\AppProject\02.Project\Mother\.claude\skills\project-common\SKILL.md`를 읽고 따른다 — 저장 용량 관리(사진·영상·자료 1GB 넘으면 오래된 것부터 D:\AppProjectData\<프로젝트>로, 코드는 안 옮김: `용량정리.py` 실행) 등.
 
-## 모드 순서 (lib/models/display_mode.dart)
+## 모드 순서 (lib/common/display_mode.dart)
 `trip → normal → infoBar → timeline → slim` (v1.14.6 사용자 지시 "trip 모드를 1번 순서로"). 상단바 모드 버튼(`_toggleDisplayMode`)이 `values` 순서로 돌고, **앱은 `DisplayMode.values.first`(trip)로 시작**한다(사용자 선택). 모드 번호는 저장하지 않아 순서를 바꿔도 예전 파일과 상관없다. 테스트가 순서 전체를 검사한다.
 새 모드는 원하는 순서 자리에 넣고, main.dart의 `switch (_currentMode)`에 case를 꼭 넣는다(빠뜨리면 analyze 에러).
 
@@ -30,12 +30,12 @@ main.dart에서 trip은 `switch` 앞에서 `TripModeView`로 먼저 돌려준다
 흩어져 있던 규칙의 빠른 표. 자세한 이유·역사는 오른쪽 칸의 원래 절을 연다. 값은 코드 기준(2026-12-24 다시 셈).
 | 규칙 | 값·동작 | 코드 근거 | 원래 절 |
 |---|---|---|---|
-| slim 화면 | 타이머 시작 **60초 뒤**, 재생 중일 때만(그 전엔 normal). 시작 초는 모드를 slim으로 바꿀 때 기억 | `main.dart:1170`, `:611` | 위 모드 표 |
-| 리셋 | 남은 시간 처음으로 + 멈춤 + 영상(PC 배경·Trip)도 0초, 물 표시 0 | `main.dart:588-592` `_resetTimer` | 아래 '영상은 타이머를 따른다'(v1.14.10) |
-| 재생·멈춤 ↔ 영상 | ▶ = 영상 재생, ⏸·시간 끝 = 그 자리 멈춤 | `main.dart:582` `_syncBgVideoPlaying` | 같은 줄 |
+| slim 화면 | 타이머 시작 **60초 뒤**, 재생 중일 때만(그 전엔 normal). 시작 초는 모드를 slim으로 바꿀 때 기억 | `main.dart:1123`, `:562` | 위 모드 표 |
+| 리셋 | 남은 시간 처음으로 + 멈춤 + 영상(PC 배경·Trip)도 0초, 물 표시 0 | `main.dart:539-543` `_resetTimer` | 아래 '영상은 타이머를 따른다'(v1.14.10) |
+| 재생·멈춤 ↔ 영상 | ▶ = 영상 재생, ⏸·시간 끝 = 그 자리 멈춤 | `main.dart:533` `_syncBgVideoPlaying` | 같은 줄 |
 | 재생 중 어둡게 | 하단 버튼·접기·전체 화면 버튼 **21%**(0.35 → v1.16.7 0.21), 0.3초, 마우스 올리면 1.0, 재생 버튼 안 물은 안 어둡게 | `dim_when_playing.dart:34` | `flow-top-bar` '재생하면 접고 어둡게' |
 | Daily 박스 재생 중 | 바탕 12%·글자 80% | `daily_schedule_box.dart:25,28` | `flow-top-bar` 'Daily 박스도 재생 중 어둡게' |
-| Daily `:` 깜빡임 | 짝수 초 보임·홀수 초 투명, 타이머 따로 없음(main 1초 `_currentTime`) | `daily_schedule_box.dart:8`, `main.dart:295-298` | `flow-top-bar` 'Daily 시계' |
+| Daily `:` 깜빡임 | 짝수 초 보임·홀수 초 투명, 타이머 따로 없음(main 1초 `_currentTime`) | `daily_schedule_box.dart:8`, `main.dart` `_startClockTimer` | `flow-top-bar` 'Daily 시계' |
 | 리스트 마지막 위치 | 선택은 `_select`로만, `문서/FlowSettings/list_positions.json` 최근 200개, 다시 열면 선택 + 위에서 30% 스크롤(순서는 안 바꿈) | `list_position_service.dart:10-14`, `list_sidebar.dart:614` | `flow-list-sidebars` `references/사이드바-화면규격.md` '마지막 선택 위치' |
 - 이 표의 값을 바꾸면 원래 절과 이 표를 함께 고친다(한쪽만 고치면 평가에서 틀림).
 
@@ -72,10 +72,10 @@ main.dart에서 trip은 `switch` 앞에서 `TripModeView`로 먼저 돌려준다
 - 영상 재생기는 **TripWindow가 직접 만들고 dispose**한다. main.dart의 PC배경 재생기와는 따로 있고, Trip 모드가 아니면 재생하지 않는다(실행 속도). 경로가 바뀌면 `didUpdateWidget`에서 다시 불러온다.
 
 ## URL 영상 시험 (별도 앱, 2026-12-09)
-- 사용자 지시 "원하는 영상 URL을 창 모양으로 재생하는 작업 별도 앱 프로젝트로 테스트" → `../trip_url_test` (WebView2 `webview_windows`, 창문 모양 ClipPath + 액자 PNG). 시험 결과는 그 프로젝트의 `.claude/skills/trip-url-test/SKILL.md`. **v1.18.0에서 Flow에 넣었다(아래 'URL 모드'). 새 기능은 시험 앱에서 먼저 시험한 뒤 `lib/trip_url/`로 옮긴다.**
+- 사용자 지시 "원하는 영상 URL을 창 모양으로 재생하는 작업 별도 앱 프로젝트로 테스트" → `../trip_url_test` (WebView2 `webview_windows`, 창문 모양 ClipPath + 액자 PNG). 시험 결과는 그 프로젝트의 `.claude/skills/trip-url-test/SKILL.md`. **v1.18.0에서 Flow에 넣었다(아래 'URL 모드'). 새 기능은 시험 앱에서 먼저 시험한 뒤 `lib/client/trip_url/`로 옮긴다.**
 
 ## URL 모드 (v1.18.0, 2026-12-09 사용자 지시 "설정에 영상설정 URL·파일 모드 2개, 선택해서 사용, 코드 완전 독립, url 링크 추가 창에 위→아래로 적으면 순서대로 연속 재생")
-- **코드 독립**: `lib/trip_url/` — `trip_url_scripts.dart`(`TripUrlScripts`: 주소 해석 `resolve`, 가림 `coverScript`, 광고 `autoSkipScript`·`skipClick`, `zoomScript`, `soundScript`, 연속 재생 `loopScript`·`pauseScript`·`stateScript`, `parseLines`), `trip_url_window.dart`(`TripUrlWindow`), `glass_dock.dart`(유리 버튼 묶음), `url_list_dialog.dart`('URL 링크 추가' 창 + 로그인 창). 파일 재생(`TripWindow`, video_player)은 건드리지 않고, 액자 그림·유리 경로(`TripWindow.frameAsset`·`glassPath`·`aspectRatio`·하늘 색)만 가져다 쓴다. 시험 앱 코드에서 옮김(`VideoUrl` → `TripUrlScripts`).
+- **코드 독립**: `lib/client/trip_url/` — `lib/engine/trip_url_scripts.dart`(`TripUrlScripts`: 주소 해석 `resolve`, 가림 `coverScript`, 광고 `autoSkipScript`·`skipClick`, `zoomScript`, `soundScript`, 연속 재생 `loopScript`·`pauseScript`·`stateScript`, `parseLines`), `trip_url_window.dart`(`TripUrlWindow`), `glass_dock.dart`(유리 버튼 묶음), `url_list_dialog.dart`('URL 링크 추가' 창 + 로그인 창). 파일 재생(`TripWindow`, video_player)은 건드리지 않고, 액자 그림·유리 경로(`TripWindow.frameAsset`·`glassPath`·`aspectRatio`·하늘 색)만 가져다 쓴다. 시험 앱 코드에서 옮김(`VideoUrl` → `TripUrlScripts`).
 - 연결: `TripModeView(urls:)`가 비어 있지 않으면 `TripUrlWindow`, 아니면 `TripWindow`. main은 `_tripBackground.useUrl ? urls : []`를 넘긴다. onApply 인자는 그대로(`newTrip`).
 - 값: `TripBackground`에 `mode`(`TripSource.file|url`)·`urls` 추가, `copyWith`. `useUrl` = URL 모드이고 주소가 있을 때. 저장 JSON에 `"mode":"file|url"`, `"urls":[...]` 추가(없으면 파일 모드·빈 목록 → 예전 파일 그대로 읽힘). label: URL 모드면 `첫 주소 외 N개`.
 - 설정 칸: 제목 아래 줄 `[파일 모드](key tripModeFile) [URL 모드](tripModeUrl)` ChoiceChip + `배경`(v1.21.0 전 이름 '여행배경 반영', key tripApplyButton, `SettingsDialog.tripApplyLabel`) → 다음 줄 파일 모드면 `파일`·`폴더`, URL 모드면 `URL`(key tripUrlButton, add_link) → 지우기(지금 모드 목록만) → `✈ label`. 파일·폴더를 고르면 파일 모드, URL 창에서 확인하면 URL 모드로 바뀐다. 두 목록은 따로 기억.
@@ -96,7 +96,7 @@ main.dart에서 trip은 `switch` 앞에서 `TripModeView`로 먼저 돌려준다
 
 ## 설정 '여행배경' (settings_dialog.dart)
 - PC 배경 칸 바로 아래 `TripView 영상 (Trip 모드 창문 안)` 칸 (v1.17.0 사용자 지시 "폴더만 설정하면 폴더 안의 모든 동영상을 연속해서, 파일 선택이면 선택한 파일만 연속해서"): `파일` 버튼(key `tripBgButton`, 비행기 아이콘, **여러 개 선택**) → `폴더` 버튼(key `tripFolderButton`, `getDirectoryPath`) → 휴지통(설정 있을 때) → `배경`(v1.21.0 전 '여행배경 반영'). 아래에 `✈ ${label}`(key `tripLabel`: `폴더: 이름` / `a.mp4` / `a.mp4 외 N개`).
-- 값 = `TripBackground(folder, files)` (`lib/services/trip_background_settings.dart`). 폴더가 있으면 `playlist()` = 폴더 바로 안 영상(mp4·mov·avi·wmv·mkv, 대소문자 무시) **이름순**, 하위 폴더 제외, 부를 때마다 다시 읽음. 아니면 files를 고른 순서대로. 정할 것 기본값(사용자에게 알림): 이름순, 끝나면 처음으로, 하위 폴더 제외.
+- 값 = `TripBackground(folder, files)` (`lib/engine/trip_background_settings.dart`). 폴더가 있으면 `playlist()` = 폴더 바로 안 영상(mp4·mov·avi·wmv·mkv, 대소문자 무시) **이름순**, 하위 폴더 제외, 부를 때마다 다시 읽음. 아니면 files를 고른 순서대로. 정할 것 기본값(사용자에게 알림): 이름순, 끝나면 처음으로, 하위 폴더 제외.
 - 영상이 커서 **복사하지 않고 원래 경로**를 쓴다(1.16.x까지 한 파일은 `bg_media`에 복사했음 — 그 경로는 그대로 읽힌다).
 - 반영하면 `onApply(newTrip:)` → main이 `_tripBackground`·`_tripPlaylist = newTrip.playlist()`를 바꾸고 `TripBackgroundSettings.save`. 앱 시작 때 load 후 같은 방식으로 목록을 만든다.
 - 저장 파일: 문서 폴더 `FlowSettings/trip_background.json` `{"folder": "...", "files": [...]}`. 예전 `{"videoPath": "..."}`는 파일 1개로 읽는다(쓰기는 새 형식만). 없거나 깨졌으면 빈 값.
@@ -105,7 +105,7 @@ main.dart에서 trip은 `switch` 앞에서 `TripModeView`로 먼저 돌려준다
 - `onApply`에 이름 붙은 인자를 추가하면 **테스트의 onApply 클로저(focus_mode_test.dart 등)에도 같은 인자를 넣어야** 컴파일된다.
 
 ## 모든 모드 공통 크기 (2026-12-07 사용자 지시, v1.14.1)
-- **상부 표시부 2/3**: 목표·FINISH, Daily 박스를 포함한 TopBar 전체를(v1.16.0부터 아이콘은 TopBar 밖 ControlColumn, 같은 2/3 크기) `ScaledArea`(lib/widgets/scaled_area.dart)로 `TopBar.displayScale = 2/3` 배율로 줄여 그린다. TopBar 안의 배치·상수·테스트는 그대로 둔다.
+- **상부 표시부 2/3**: 목표·FINISH, Daily 박스를 포함한 TopBar 전체를(v1.16.0부터 아이콘은 TopBar 밖 ControlColumn, 같은 2/3 크기) `ScaledArea`(lib/client/scaled_area.dart)로 `TopBar.displayScale = 2/3` 배율로 줄여 그린다. TopBar 안의 배치·상수·테스트는 그대로 둔다.
   - main.dart가 TopBar에 `maxWidth: 화면폭 / displayScale`을 넘긴다. 그래야 줄인 뒤 화면 폭을 꽉 채운다.
   - v1.16.0부터 본문은 Column 안에서 ScaledArea 바로 아래에 온다(본문 위 여백 SizedBox 없음).
   - ScaledArea는 `SizedBox(폭, 높이×scale) > OverflowBox(폭/scale, 높이) > Transform.scale(topLeft)` 순서다. **OverflowBox가 Transform 바깥**이어야 오른쪽 아이콘(설정 등)이 눌린다. 안쪽에 두면 OverflowBox 크기 검사에 걸려 오른쪽 1/3이 안 눌린다.
@@ -116,7 +116,7 @@ main.dart에서 trip은 `switch` 앞에서 `TripModeView`로 먼저 돌려준다
   - 그림자: 검정 0.30, 아래로 3, 흐림 8. 누르면 없앤다.
   - 변경 이력: v1.14.1에서 "글레스적용 빼기"로 예전 클레이 번짐(하얀 번짐 그림자)을 없앴다. 그 뒤 사용자가 "모든 아이콘에 버튼 글래스 효과 추가"를 요청해 반투명 유리로 다시 넣었다. 예전 하얀 번짐은 쓰지 않는다.
   - 배경색과 같은 색 버튼(TRIP 모드 버튼, 격자 아이콘)도 유리 하이라이트 덕분에 모양이 보인다.
-- **재생 버튼 = 예전 유리 버튼 + 물 채우기만 (v1.14.8, 모든 모드)**: SetGroup 가운데 버튼은 `WaterFillButton`(lib/widgets/water_fill_button.dart, StatelessWidget)이다.
+- **재생 버튼 = 예전 유리 버튼 + 물 채우기만 (v1.14.8, 모든 모드)**: SetGroup 가운데 버튼은 `WaterFillButton`(lib/client/water_fill_button.dart, StatelessWidget)이다.
   - 구조: Stack[ 예전 `ClayButton`(아이콘 없이, 색·유리 효과·누름 그대로) → IgnorePointer(테두리 1px 안쪽 ClipOval > 아래 정렬 FractionallySizedBox(heightFactor = progress), 물 색 알파 0.85 + 흰 수면선) → IgnorePointer(예전 아이콘 play_circle/pause_circle, theme.textColor, 지름×0.45) ].
   - main.dart가 `progress = (_maxSeconds - 남은 초) / _maxSeconds`(0~1)를 SetGroup에 넘긴다. 시작 전·리셋 = 0(물 없음), 일시정지 = 그 높이 유지, 끝 = 가득.
   - **원 안 배경색은 재생 중에도 바꾸지 않는다** = 항상 `theme.primaryColor.withAlpha(90)`. 바뀌는 건 차오르는 물 색과 ▶/⏸ 아이콘뿐(v1.14.9 사용자 지적 "왜 원 안 컬러를 수정했지?"). 원인: 예전 SetGroup의 `isRunning ? accentColor : primaryColor`를 "전의 버튼 복원"으로 그대로 옮겼다. **예전 코드를 되살릴 때 새 기능과 겹치는 옛 동작(재생 중 색 바꾸기 등)은 빼야 하는지 먼저 따진다.**
@@ -187,7 +187,7 @@ main.dart에서 trip은 `switch` 앞에서 `TripModeView`로 먼저 돌려준다
 
 ## 액자 종류·볼록 렌즈·영상 끌어 옮기기 (v1.19.0, 2026-12-14 사용자 지시)
 - 지시: "전철 창문, 잠수함 둥근 창문 3D, 비행기 조종석 창문 모두 만들어 설정창에서 변경, 볼록한 렌즈 ON/OFF" + "액자 안 영상 위치를 좌우상하 마우스로 이동".
-- 파일: `lib/widgets/modes/trip_frame.dart` — `TripFrame`(airplane·train·submarine·cockpit: 이름·아이콘·그림·크기·유리 자리·AD 원호), `TripGlass`(유리 모양 자르기 + 렌즈, 파일·URL 공통), `TripPan`(위치 계산). 새 액자 = enum에 한 줄 + pubspec assets + PNG.
+- 파일: `lib/common/trip_look.dart` — 값 `TripFrame`(airplane·train·submarine·cockpit: 이름·아이콘·그림·크기·유리 자리·AD 원호)·`TripPan`(위치 계산). `lib/client/modes/trip_frame.dart` — 모양 `TripFrameShape`(`glassPath`·`dockArc`, TripFrame 확장)·`TripGlass`(유리 모양 자르기 + 렌즈, 파일·URL 공통), trip_look을 export. 영상 확장자·판정은 `lib/engine/media_files.dart` `MediaFiles`. 새 액자 = enum에 한 줄 + pubspec assets + PNG.
 - 저장: `trip_background.json`에 `frame`(이름)·`lens`·`panX`·`panY`(-1~1). 없으면 비행기·끔·가운데(예전 파일 호환).
 - **액자 그림 만들기**: Runway(app.runwayml.com → Tool → Image, GPT Image 2.6 Sunburst, 장수 4 → **1**, 장당 약 11크레딧)에서 "유리는 flat solid chroma green #00FF00, 반사 없음, 정면(orthographic)" 프롬프트 → Download → `tools/trip_frame/src_<이름>.png` → `python tools/trip_frame/cut_frames.py`가 초록(큰 덩어리만 — 계기판 초록 불빛은 남김)을 뚫고 유리 안 그늘·바깥 흐림을 넣는다. 출력된 glass 수치를 enum에 옮긴다.
   - 사용자 지시 "Runway에서 만들어라, 이미 PC에 로그인되어 있다": Runway MCP가 안 잡히면(ToolSearch `+runway` 결과 없음) 다른 방법으로 바꾸지 말고 **claude-in-chrome으로 로그인된 웹**을 쓴다. 3장 한 번에 성공, 약 5분.

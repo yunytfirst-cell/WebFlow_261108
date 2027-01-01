@@ -12,7 +12,11 @@
 
 ## 일은 팀이 한다 (2026-12-28 사용자 지적, 항상)
 
-"왜 Flow T0 밑의 팀은 아무것도 안 하고 있지? … 자문단은 사용자에게 자문만, 실제 일은 T0와 밑의 팀원이 한다." 원인: 대화 본체가 v1.20.0·v1.20.1 코드를 직접 고쳐 T1~T3가 12-18부터 '대기'. → 앱 코드 수정은 Agent 도구로 팀 에이전트에 맡긴다(`.claude/agents/`, 2027-01-01 재구성 — 화면 이름 = 팀원, `03.Agents\관리\사용자\Flow\구조도.md` ③): 리스트(끝장·알아차림·Daily·실행 카운터) = `t1-리스트-스케줄`, 집중(메인 화면·타이머·집중모드·메모) = `t2-타이머-알아차림`, 창·모드(모드·Trip·상단바·설정 창·창/영상) = `t3-창-영상`, 시험·디자인 점검 = `t6-quality` (에이전트 이름 subagent_type은 파일 이름 그대로라 바꾸지 않음). 설정 창 '칸'은 그 기능 팀(타이머 시간 칸 = T2, 여행배경 칸 = T3), `lib/main.dart`는 세 팀이 같이 써서 한 번에 한 팀씩. T0(대화 본체)는 나누기·끝 기준·확인·전달·skill 기록·버전·커밋만. T8은 자문만. 장치: `.claude/hooks/list-sidebar-reminder.sh`가 요청마다 이 줄을 넣는다.
+"왜 Flow T0 밑의 팀은 아무것도 안 하고 있지? … 자문단은 사용자에게 자문만, 실제 일은 T0와 밑의 팀원이 한다." 원인: 대화 본체가 v1.20.0·v1.20.1 코드를 직접 고쳐 T1~T3가 12-18부터 '대기'. → 앱 코드 수정은 Agent 도구로 팀 에이전트에 맡긴다(`.claude/agents/`, 2027-01-01 재구성 — 화면 이름 = 팀원, `03.Agents\관리\사용자\Flow\구조도.md` ③): 리스트(끝장·알아차림·Daily·실행 카운터) = `t1-리스트-스케줄`, 집중(메인 화면·타이머·집중모드·메모) = `t2-타이머-알아차림`, 창·모드(모드·Trip·상단바·설정 창) = `t3-창-영상`, **화면에 없는 기능(저장·설정 저장·창/모니터·영상/소리, `lib/engine/`) = `t4-저장-엔진`**(2027-01-01 새 팀, 대화를 새로 열어야 에이전트 목록에 보임 — 안 보이면 general-purpose에 팀 파일을 읽게 해서 맡김), 시험·디자인 점검 = `t6-quality` (에이전트 이름 subagent_type은 파일 이름 그대로라 바꾸지 않음). 설정 창 '칸'은 그 기능 팀(타이머 시간 칸 = T2, 여행배경 칸 = T3), `lib/main.dart`는 네 팀이 같이 써서 한 번에 한 팀씩. T0(대화 본체)는 나누기·끝 기준·확인·전달·skill 기록·버전·커밋만. T8은 자문만. 장치: `.claude/hooks/list-sidebar-reminder.sh`가 요청마다 이 줄을 넣는다.
+
+## 코드 3구역 (2027-01-01 사용자 지시 "3종류로 분리해라", 항상)
+
+`lib/client/` 클라이언트(화면, T1~T3) → `lib/engine/` 코어엔진(저장·창·영상, T4) → `lib/common/` 공통(함께 쓰는 값) 한 방향으로만 import한다. 화면 파일에 파일 저장·창 조작 코드를 새로 쓰지 않고 `lib/engine/`에 둔다. 시험 `test/layer_test.dart`가 지킨다. `lib/main.dart`·`lib/app_version.dart`는 그 자리.
 
 ## 수정 전 (2026-11-25 사용자 지시, 항상)
 
@@ -20,7 +24,7 @@
 
 ## 작업이 끝나면 (묻지 말고 이 순서로)
 
-1. `flutter analyze lib test` / `flutter test` 통과 (기존 경고 8개만 남아야 함 — main.dart curly_braces 8개. 2026-11-24 goal_title_display viewportHeight 경고 해소)
+1. `flutter analyze lib test` / `flutter test` 통과 (기존 경고 7개만 남아야 함 — main.dart curly_braces 7개, v1.21.1부터. 2026-11-24 goal_title_display viewportHeight 경고 해소)
 2. 화면(버튼·아이콘·색·배치·움직임)을 바꿨으면 `flow-design-principles` 0장·3장 체크리스트로 다시 점검하고 답변에 `디자인 점검: 0 ✅ · 8 ⚠(이유) …` 한 줄로 보고 (작업 전에도 같은 skill을 먼저 연다, 2026-12-07 사용자 지시)
 3. 관련 SKILL.md 갱신 (규격이 바뀌었으면 reference 사본도)
 4. 앱 코드가 바뀌었으면 버전 올리기: `pubspec.yaml`·`lib/app_version.dart`·`CHANGELOG.md` (`flow-versioning`)

@@ -1,11 +1,11 @@
 import 'dart:math' as math;
 import 'dart:io';
 
-import 'package:flow/services/trip_background_settings.dart';
-import 'package:flow/trip_url/glass_dock.dart';
-import 'package:flow/trip_url/trip_url_scripts.dart';
-import 'package:flow/trip_url/trip_url_window.dart';
-import 'package:flow/widgets/settings_dialog.dart';
+import 'package:flow/engine/trip_background_settings.dart';
+import 'package:flow/client/trip_url/glass_dock.dart';
+import 'package:flow/engine/trip_url_scripts.dart';
+import 'package:flow/client/trip_url/trip_url_window.dart';
+import 'package:flow/client/settings_dialog.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';

@@ -1,7 +1,7 @@
 import 'dart:io';
-import 'package:flow/services/list_position_service.dart';
-import 'package:flow/widgets/awareness_list_sidebar.dart';
-import 'package:flow/widgets/goal_list_sidebar.dart';
+import 'package:flow/engine/list_position_service.dart';
+import 'package:flow/client/awareness_list_sidebar.dart';
+import 'package:flow/client/goal_list_sidebar.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';

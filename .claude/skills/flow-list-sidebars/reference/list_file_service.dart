@@ -76,6 +76,58 @@ class ListFileService {
     return directory;
   }
 
+  /// 리스트의 작업 폴더: 마지막으로 불러온 폴더 [loadDirectory], 없으면 기본 폴더
+  static Future<String> workingDirectory(
+    ListFileKind kind,
+    String? loadDirectory,
+  ) async {
+    if (loadDirectory != null && await Directory(loadDirectory).exists()) {
+      return loadDirectory;
+    }
+    return (await directoryFor(kind)).path;
+  }
+
+  static String parentPath(String filePath) => Directory(filePath).parent.path;
+
+  static Future<void> write(String path, String content) =>
+      File(path).writeAsString(content, flush: true);
+
+  /// 파일 내용과 마지막 저장 시각
+  static Future<(ListFileData, DateTime)> read(
+    String path, {
+    required ListFileKind kind,
+  }) async {
+    final file = File(path);
+    final data = parse(await file.readAsString(), kind: kind);
+    return (data, await file.lastModified());
+  }
+
+  /// 파일의 마지막 저장 시각 (경로나 파일이 없으면 null)
+  static DateTime? savedDate(String? path) {
+    if (path == null) return null;
+    final file = File(path);
+    return file.existsSync() ? file.lastModifiedSync() : null;
+  }
+
+  /// 디스크 파일의 접힘 표시만 바꾼다 ([applyFoldState]). 파일이 없으면 아무것도 안 한다.
+  static Future<void> writeFoldState(
+    String path, {
+    required ListFileKind kind,
+    required List<({String text, bool collapsed})> screenItems,
+  }) async {
+    final file = File(path);
+    if (!await file.exists()) return;
+    final updated = applyFoldState(
+      await file.readAsString(),
+      kind: kind,
+      screenItems: screenItems,
+    );
+    // 접기·펼치기는 저장이 아니므로 파일 수정 시각(예전 파일의 카운터 날짜)을 그대로 둔다
+    final savedAt = await file.lastModified();
+    await file.writeAsString(updated, flush: true);
+    await file.setLastModified(savedAt);
+  }
+
   /// 파일 선택창에 넘길 시작 폴더.
   /// Windows 열기 창(GetOpenFileName)은 시작 폴더 문자열이 앱이 처음 넘긴 값과
   /// 같으면 그 값을 무시하고 "앱 전체에서 마지막으로 연 폴더"를 보여준다.

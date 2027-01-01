@@ -1,11 +1,11 @@
 import 'dart:io';
 import 'dart:ui' as ui;
 
-import 'package:flow/models/design_theme.dart';
-import 'package:flow/services/item_text_style.dart';
-import 'package:flow/widgets/awareness_list_sidebar.dart';
-import 'package:flow/widgets/goal_list_sidebar.dart';
-import 'package:flow/widgets/top_bar.dart';
+import 'package:flow/common/design_theme.dart';
+import 'package:flow/engine/item_text_style.dart';
+import 'package:flow/client/awareness_list_sidebar.dart';
+import 'package:flow/client/goal_list_sidebar.dart';
+import 'package:flow/client/top_bar.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';

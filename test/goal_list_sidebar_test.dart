@@ -1,14 +1,14 @@
 import 'dart:io';
 
-import 'package:flow/widgets/awareness_list_sidebar.dart';
-import 'package:flow/widgets/goal_list_sidebar.dart';
-import 'package:flow/services/list_period.dart';
-import 'package:flow/widgets/counter_box.dart';
-import 'package:flow/widgets/list_period_box.dart';
-import 'package:flow/widgets/target_name_field.dart';
-import 'package:flow/widgets/text_format_toolbox.dart';
-import 'package:flow/widgets/list_sidebar.dart';
-import 'package:flow/widgets/run_counter_panel.dart';
+import 'package:flow/client/awareness_list_sidebar.dart';
+import 'package:flow/client/goal_list_sidebar.dart';
+import 'package:flow/engine/list_period.dart';
+import 'package:flow/client/counter_box.dart';
+import 'package:flow/client/list_period_box.dart';
+import 'package:flow/client/target_name_field.dart';
+import 'package:flow/client/text_format_toolbox.dart';
+import 'package:flow/client/list_sidebar.dart';
+import 'package:flow/client/run_counter_panel.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';

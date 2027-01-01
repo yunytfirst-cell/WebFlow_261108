@@ -1,6 +1,6 @@
 ---
 name: flow-window
-description: Flow 앱 창(윈도우)의 처음 크기·위치·최소 크기·제목·투명 설정을 만들거나 고칠 때 먼저 불러온다. lib/main.dart의 WindowOptions, windowManager, lib/services/window_fit.dart, "창이 화면보다 커", "창 크기", "창 위치", "모니터" 요청에 사용한다.
+description: Flow 앱 창(윈도우)의 처음 크기·위치·최소 크기·제목·투명 설정을 만들거나 고칠 때 먼저 불러온다. lib/engine/desktop_window.dart(WindowOptions, 전체 화면, 투명), lib/engine/window_fit.dart, "창이 화면보다 커", "창 크기", "창 위치", "모니터" 요청에 사용한다.
 ---
 
 # Flow 창 크기·위치 규칙
@@ -18,11 +18,11 @@ description: Flow 앱 창(윈도우)의 처음 크기·위치·최소 크기·�
 1. 원하는 크기는 `kDesiredWindowSize = 650x900` (논리 픽셀). 고정값으로 바로 쓰지 않는다.
 2. 처음 띄울 때 주 모니터의 **작업 영역**(작업표시줄 제외)을 `screen_retriever`의 `getPrimaryDisplay()` → `visiblePosition`/`visibleSize`로 읽는다. 이 값은 Windows에서 이미 배율(DPI)로 나눈 논리 픽셀이라 window_manager와 단위가 같다.
 3. **크기는 연결된 모니터 중 가장 작은 작업 영역 기준**: `getAllDisplays()`의 visibleSize로 `fitToSmallestScreen()` (가로·세로 각각 90%). 주 모니터만 보면 큰 모니터에서 띄운 창을 작은 모니터로 옮길 때 다시 넘친다(v1.1.2에서 실제로 겪음: 2560x1440 주 모니터에서는 맞았지만 1920x1080 보조 모니터 작업 영역 1020px보다 창이 1125px로 컸음).
-4. 위치는 `fitWindowToScreen()`(`lib/services/window_fit.dart`)으로 주 모니터 작업 영역에 놓는다:
+4. 위치는 `fitWindowToScreen()`(`lib/engine/window_fit.dart`)으로 주 모니터 작업 영역에 놓는다:
    - 가로·세로 각각 작업 영역의 **90%**를 넘지 않게 줄인다.
    - 작업 영역 가운데에 놓되, **top은 작업 영역 top보다 위로 가지 않는다**(제목줄 보장).
 5. 최소 크기 `kMinWindowSize = 300x500`도 `fitMinimumSize()`로 맞춘 크기보다 크지 않게 줄인다(최소 크기가 모니터보다 크면 다시 넘친다).
-6. `WindowOptions(center: false, size: 맞춘 크기)` → `waitUntilReadyToShow` 안에서 `setBounds(맞춘 Rect)` 후 show. `center: true`를 쓰지 않는다(크기 맞춘 뒤 위치를 직접 정함).
+6. `lib/engine/desktop_window.dart` `DesktopWindow.open`: `WindowOptions(center: false, size: 맞춘 크기)` → `waitUntilReadyToShow` 안에서 `setBounds(맞춘 Rect)` 후 show. `center: true`를 쓰지 않는다(크기 맞춘 뒤 위치를 직접 정함).
 7. 모니터 정보를 못 읽으면(예외) 작업 영역 1280x680으로 가정해 맞춘다.
 8. 창 제목은 `Flow v<버전>` (flow-versioning).
 
@@ -51,7 +51,7 @@ powershell -NoProfile -Command "Add-Type -AssemblyName System.Windows.Forms; [Sy
 - **원인**: video_player_win(2.3.x)의 DX11 렌더러(`Presenter::CheckDeviceState → SetVideoMonitor`)가 모니터가 바뀌면 D3D 장치를 새로 만든다. 그 뒤로 Flutter 텍스처에 프레임을 보내지 못한다.
   - 배율(DPI) 문제가 아니다. 이 PC는 세 모니터 모두 DPI 120이다.
   - 처음부터 그 모니터에서 만든 재생기는 잘 돈다.
-- **해결**: `lib/services/monitor_tracker.dart`의 `MonitorTracker`가 모니터 변경을 감지한다. 모니터가 바뀌면 main.dart `_reloadVideosAfterMonitorChange`가 재생기를 **새로 만들고 보던 위치부터 이어서** 재생한다.
+- **해결**: `lib/engine/monitor_tracker.dart`의 `MonitorTracker`가 모니터 변경을 감지한다. 모니터가 바뀌면 main.dart `_reloadVideosAfterMonitorChange`가 재생기를 **새로 만들고 보던 위치부터 이어서** 재생한다.
   - 배경 영상: `_updateBackground(resume: true)`.
   - Trip 창문: `_videoReloadToken`을 늘려 `TripWindow.reloadToken`으로 넘기면 `_load(resume: true)`를 부른다.
 - **감지 방법**:

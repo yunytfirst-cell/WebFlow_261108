@@ -8,7 +8,7 @@
 #    (사용자 지시 "블라인드 끝을 따라 자르지 말 것" — 파일의 블라인드·테두리 픽셀을 건드리지 않는다).
 # 3. 입체감: 유리 가장자리의 그늘(그 줄 하늘보다 어두운 만큼)을 반투명 검정으로 남긴다.
 # 4. 유리 가운데가 이미지 가운데보다 8px 왼쪽이라 왼쪽에 투명 여백 PAD_LEFT를 붙여 정중앙을 맞춘다.
-# 수치는 lib/widgets/modes/trip_window.dart 상수와 같아야 한다.
+# 수치는 lib/client/modes/trip_window.dart 상수(그림 크기는 lib/common/trip_look.dart)와 같아야 한다.
 import math, sys
 import numpy as np
 from PIL import Image, ImageFilter

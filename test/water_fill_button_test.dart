@@ -1,6 +1,6 @@
-import 'package:flow/models/design_theme.dart';
-import 'package:flow/widgets/set_group.dart';
-import 'package:flow/widgets/water_fill_button.dart';
+import 'package:flow/common/design_theme.dart';
+import 'package:flow/client/set_group.dart';
+import 'package:flow/client/water_fill_button.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 

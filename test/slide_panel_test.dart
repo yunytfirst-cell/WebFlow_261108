@@ -1,4 +1,4 @@
-import 'package:flow/widgets/slide_panel.dart';
+import 'package:flow/client/slide_panel.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 

@@ -1,9 +1,9 @@
-import 'package:flow/models/design_theme.dart';
-import 'package:flow/services/list_period.dart';
-import 'package:flow/widgets/clock_display.dart';
-import 'package:flow/widgets/deep_think_text.dart';
-import 'package:flow/widgets/list_period_box.dart';
-import 'package:flow/widgets/top_bar.dart';
+import 'package:flow/common/design_theme.dart';
+import 'package:flow/engine/list_period.dart';
+import 'package:flow/client/clock_display.dart';
+import 'package:flow/client/deep_think_text.dart';
+import 'package:flow/client/list_period_box.dart';
+import 'package:flow/client/top_bar.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 

@@ -1,12 +1,12 @@
 import 'dart:io';
 import 'dart:ui' as ui;
 
-import 'package:flow/models/design_theme.dart';
-import 'package:flow/widgets/finish_flag_icon.dart';
-import 'package:flow/widgets/goal_list_sidebar.dart';
-import 'package:flow/widgets/goal_title_display.dart';
-import 'package:flow/widgets/top_bar.dart';
-import 'package:flow/widgets/top_bar_ticker.dart';
+import 'package:flow/common/design_theme.dart';
+import 'package:flow/client/finish_flag_icon.dart';
+import 'package:flow/client/goal_list_sidebar.dart';
+import 'package:flow/client/goal_title_display.dart';
+import 'package:flow/client/top_bar.dart';
+import 'package:flow/client/top_bar_ticker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';

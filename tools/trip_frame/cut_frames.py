@@ -1,6 +1,6 @@
 # Trip 액자 3종 만들기 (v1.19.0): Runway(GPT Image 2.6)로 만든 그림(유리 = 초록 #00FF00) → 유리만 투명하게 뚫은 PNG.
 # 사용: python tools/trip_frame/cut_frames.py  → assets/images/trip_frame_{train,submarine,cockpit}.png
-# 출력하는 glass 수치(폭 대비 비율)를 lib/widgets/modes/trip_frame.dart 에 옮긴다.
+# 출력하는 glass 수치(폭 대비 비율)를 lib/common/trip_look.dart 에 옮긴다.
 import os
 import numpy as np
 from PIL import Image

@@ -5,92 +5,53 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:window_manager/window_manager.dart';
 
-import 'widgets/slide_panel.dart';
-import 'widgets/top_bar.dart';
-import 'widgets/info_bar.dart';
-import 'widgets/set_group.dart';
-import 'widgets/goal_list_sidebar.dart';
-import 'widgets/awareness_list_sidebar.dart';
-import 'widgets/settings_dialog.dart';
-import 'widgets/full_screen_button.dart';
-import 'widgets/version_label_button.dart';
-import 'services/version_notes.dart';
-import 'services/external_app.dart';
-import 'widgets/background_engine.dart';
-import 'widgets/daily_schedule_dialog.dart';
-import 'widgets/focus_mode/focus_mode_screen.dart';
-import 'widgets/focus_mode/focus_mode_steps.dart';
+import 'client/slide_panel.dart';
+import 'client/top_bar.dart';
+import 'client/info_bar.dart';
+import 'client/set_group.dart';
+import 'client/goal_list_sidebar.dart';
+import 'client/awareness_list_sidebar.dart';
+import 'client/settings_dialog.dart';
+import 'client/full_screen_button.dart';
+import 'client/version_label_button.dart';
+import 'engine/version_notes.dart';
+import 'engine/external_app.dart';
+import 'client/background_engine.dart';
+import 'client/daily_schedule_dialog.dart';
+import 'client/focus_mode/focus_mode_screen.dart';
+import 'common/focus_mode_steps.dart';
 
-import 'models/display_mode.dart';
-import 'models/clock_marker.dart';
-import 'widgets/modes/normal_mode_view.dart';
-import 'widgets/modes/info_bar_mode_view.dart';
-import 'widgets/modes/timeline_mode_view.dart';
-import 'widgets/modes/slim_mode_view.dart';
-import 'widgets/modes/trip_mode_view.dart';
-import 'widgets/control_column.dart';
-import 'widgets/dim_when_playing.dart';
-import 'widgets/scaled_area.dart';
-import 'services/trip_background_settings.dart';
-import 'services/monitor_tracker.dart';
+import 'common/display_mode.dart';
+import 'common/clock_marker.dart';
+import 'client/modes/normal_mode_view.dart';
+import 'client/modes/info_bar_mode_view.dart';
+import 'client/modes/timeline_mode_view.dart';
+import 'client/modes/slim_mode_view.dart';
+import 'client/modes/trip_mode_view.dart';
+import 'client/control_column.dart';
+import 'client/dim_when_playing.dart';
+import 'client/scaled_area.dart';
+import 'engine/trip_background_settings.dart';
+import 'engine/monitor_tracker.dart';
 
-import 'services/meta_service.dart';
-import 'services/audio_manager.dart';
-import 'services/daily_schedule_service.dart';
-import 'services/focus_mode_settings.dart';
-import 'services/focus_text_settings.dart';
+import 'engine/meta_service.dart';
+import 'engine/audio_manager.dart';
+import 'engine/daily_schedule_service.dart';
+import 'engine/focus_mode_settings.dart';
+import 'engine/focus_text_settings.dart';
 import 'package:video_player/video_player.dart';
-import 'models/design_theme.dart';
+import 'common/design_theme.dart';
 import 'app_version.dart';
-import 'services/window_fit.dart';
-import 'services/list_period.dart';
-import 'package:screen_retriever/screen_retriever.dart';
+import 'engine/desktop_window.dart';
+import 'engine/media_files.dart';
+import 'engine/list_period.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  if (!kIsWeb && (Platform.isWindows || Platform.isLinux || Platform.isMacOS)) {
-    await windowManager.ensureInitialized();
-    // 창이 모니터보다 크면 제목줄이 화면 밖으로 나가 마우스로 옮길 수 없다 → 작업 영역에 맞춘다.
-    final Rect bounds = await _initialWindowBounds();
-    WindowOptions windowOptions = WindowOptions(
-      size: bounds.size,
-      center: false,
-      backgroundColor: Colors.transparent,
-      skipTaskbar: false,
-      titleBarStyle: TitleBarStyle.normal,
-      minimumSize: fitMinimumSize(kMinWindowSize, bounds.size),
-      title: 'Flow $appVersionLabel',
-    );
-    windowManager.waitUntilReadyToShow(windowOptions, () async {
-      await windowManager.setBounds(bounds);
-      await windowManager.setHasShadow(false);
-      await windowManager.show();
-      await windowManager.focus();
-    });
+  if (DesktopWindow.isDesktop) {
+    await DesktopWindow.open(title: 'Flow $appVersionLabel');
   }
   runApp(const MyApp());
-}
-
-/// 처음 창 위치·크기 (논리 픽셀). 크기는 가장 작은 모니터 작업 영역(작업표시줄 제외)에 맞추고,
-/// 위치는 주 모니터 가운데. 어느 모니터로 옮겨도 화면보다 크지 않다.
-Future<Rect> _initialWindowBounds() async {
-  try {
-    final display = await screenRetriever.getPrimaryDisplay();
-    final all = await screenRetriever.getAllDisplays();
-    final Offset pos = display.visiblePosition ?? Offset.zero;
-    final Size size = display.visibleSize ?? display.size;
-    final Size desired = fitToSmallestScreen(
-      kDesiredWindowSize,
-      all.map((d) => d.visibleSize ?? d.size),
-    );
-    return fitWindowToScreen(desired: desired, workArea: pos & size);
-  } catch (_) {
-    // 모니터 정보를 못 읽으면 작은 화면(1280x680)에도 들어가는 크기로 띄운다.
-    return fitWindowToScreen(
-      desired: kDesiredWindowSize,
-      workArea: const Rect.fromLTWH(0, 0, 1280, 680),
-    );
-  }
 }
 
 class MyApp extends StatelessWidget {
@@ -213,8 +174,7 @@ class _MainAreaState extends State<MainArea> with WindowListener {
   @override
   void initState() {
     super.initState();
-    if (!kIsWeb &&
-        (Platform.isWindows || Platform.isLinux || Platform.isMacOS)) {
+    if (DesktopWindow.isDesktop) {
       windowManager.addListener(this);
       _monitorTracker.start();
     }
@@ -243,9 +203,6 @@ class _MainAreaState extends State<MainArea> with WindowListener {
     });
   }
 
-  bool get _isDesktop =>
-      !kIsWeb && (Platform.isWindows || Platform.isLinux || Platform.isMacOS);
-
   /// 끝장 리스트 🎯로 보내면 창을 전체화면으로 하고 집중모드 안내를 띄운다.
   Future<void> _startFocusMode() async {
     if (_focusModeActive) return;
@@ -255,9 +212,9 @@ class _MainAreaState extends State<MainArea> with WindowListener {
       _focusSteps = steps;
       _focusModeActive = true;
     });
-    if (_isDesktop) {
-      _wasFullScreenBeforeFocus = await windowManager.isFullScreen();
-      if (!_wasFullScreenBeforeFocus) await windowManager.setFullScreen(true);
+    if (DesktopWindow.isDesktop) {
+      _wasFullScreenBeforeFocus = await DesktopWindow.isFullScreen();
+      if (!_wasFullScreenBeforeFocus) await DesktopWindow.setFullScreen(true);
       if (mounted) setState(() => _isFullScreen = true);
     }
   }
@@ -267,16 +224,15 @@ class _MainAreaState extends State<MainArea> with WindowListener {
     if (!_focusModeActive) return;
     setState(() => _focusModeActive = false);
     _focusNode.requestFocus();
-    if (_isDesktop && !_wasFullScreenBeforeFocus) {
-      await windowManager.setFullScreen(false);
+    if (DesktopWindow.isDesktop && !_wasFullScreenBeforeFocus) {
+      await DesktopWindow.setFullScreen(false);
       if (mounted) setState(() => _isFullScreen = false);
     }
   }
 
   @override
   void dispose() {
-    if (!kIsWeb &&
-        (Platform.isWindows || Platform.isLinux || Platform.isMacOS)) {
+    if (DesktopWindow.isDesktop) {
       windowManager.removeListener(this);
       _monitorTracker.dispose();
     }
@@ -337,13 +293,11 @@ class _MainAreaState extends State<MainArea> with WindowListener {
   }
 
   void _enforceTransparency() {
-    if (kIsWeb || !(Platform.isWindows || Platform.isLinux || Platform.isMacOS))
-      return;
+    if (!DesktopWindow.isDesktop) return;
     for (int delay in [100, 300, 800]) {
       Future.delayed(Duration(milliseconds: delay), () async {
         if (!mounted) return;
-        await windowManager.setBackgroundColor(Colors.transparent);
-        await windowManager.setHasShadow(false);
+        await DesktopWindow.makeTransparent();
         setState(() {});
       });
     }
@@ -401,7 +355,7 @@ class _MainAreaState extends State<MainArea> with WindowListener {
     }
     if (_bgVideoPath.isNotEmpty) {
       File file = File(_bgVideoPath);
-      if (await file.exists() && _isVideoFile(_bgVideoPath)) {
+      if (await file.exists() && MediaFiles.isVideo(_bgVideoPath)) {
         final vController = VideoPlayerController.file(file);
         try {
           await vController.initialize();
@@ -421,14 +375,6 @@ class _MainAreaState extends State<MainArea> with WindowListener {
       }
     }
   }
-
-  bool _isVideoFile(String path) => [
-    '.mp4',
-    '.mov',
-    '.avi',
-    '.wmv',
-    '.mkv',
-  ].any((ext) => path.toLowerCase().endsWith(ext));
 
   void _startTimer() {
     _timer = Timer.periodic(const Duration(seconds: 1), (Timer t) {
@@ -635,9 +581,9 @@ class _MainAreaState extends State<MainArea> with WindowListener {
 
   /// 전체 화면 켜기/끄기 (v1.17.1). [on]이 없으면 바꾼다.
   Future<void> _setFullScreen([bool? on]) async {
-    if (!_isDesktop) return;
-    final bool next = on ?? !await windowManager.isFullScreen();
-    await windowManager.setFullScreen(next);
+    if (!DesktopWindow.isDesktop) return;
+    final bool next = on ?? !await DesktopWindow.isFullScreen();
+    await DesktopWindow.setFullScreen(next);
     if (mounted) setState(() => _isFullScreen = next);
   }
 
@@ -953,7 +899,7 @@ class _MainAreaState extends State<MainArea> with WindowListener {
                           ),
                           // v1.17.1 전체 화면 버튼 + v1.17.2 그 왼쪽 버전 표시(v번호_날짜, 누르면 버전관리.txt).
                           // 오른쪽 끝을 고정해 버튼 자리는 그대로, 글자는 버튼 세로 가운데에 맞춘다.
-                          if (_isDesktop)
+                          if (DesktopWindow.isDesktop)
                             Positioned(
                               right:
                                   _mobileAreaWidth(constraints) -

@@ -1,6 +1,6 @@
 ---
 name: flow-focus-mode
-description: Flow 앱의 집중모드(설정 스위치, 끝장 리스트 🎯 → 전체화면 안내 13장, 네온 물결 배경)를 만들거나 고칠 때 먼저 불러온다. lib/widgets/focus_mode/, lib/services/focus_mode_settings.dart, focus_text_settings.dart, "집중모드", "초집중문장", "초집중 몰입", "전체화면 안내" 요청에 사용한다.
+description: Flow 앱의 집중모드(설정 스위치, 끝장 리스트 🎯 → 전체화면 안내 13장, 네온 물결 배경)를 만들거나 고칠 때 먼저 불러온다. lib/client/focus_mode/, lib/engine/focus_mode_settings.dart, focus_text_settings.dart, "집중모드", "초집중문장", "초집중 몰입", "전체화면 안내" 요청에 사용한다.
 ---
 
 # Flow 집중모드
@@ -18,12 +18,12 @@ description: Flow 앱의 집중모드(설정 스위치, 끝장 리스트 🎯 �
 1. 설정 창(`settings_dialog.dart`)의 스위치 `집중모드 (끝장 리스트 🎯 → 전체화면 안내)` (key `focusModeSwitch`, `_switchRow` 공용 줄 — 알람 스위치도 같은 함수). `onApply(newFocusMode:)` → main `_focusModeOn` + `FocusModeSettings.save`.
 2. 저장: `문서/FlowSettings/focus_mode.json` = `{"enabled": true}`. 파일이 없거나 깨지면 꺼짐. 앱 시작 때 `FocusModeSettings.load()` (main initState). 테스트는 `FocusModeSettings.overrideDirectory`로 임시 폴더를 쓴다.
 3. 시작: main `GoalListSidebar(onSelectGoal:)`에서 `_selectForMain` 뒤 `_focusModeOn && g.isNotEmpty && _selectedSubGoal == g`이면 `_startFocusMode()` (같은 🎯로 끈 경우·빈 값은 시작 안 함). **끝장 리스트만** — 알아차림 리스트 🎯는 시작하지 않는다(사용자 선택, 두 리스트 대칭의 예외).
-4. `_startFocusMode`: `windowManager.isFullScreen()`을 기억(`_wasFullScreenBeforeFocus`) → `setFullScreen(true)`, Stack 맨 위에 `Positioned.fill(FocusModeScreen)`.
+4. `_startFocusMode`: `DesktopWindow.isFullScreen()`(lib/engine/desktop_window.dart)을 기억(`_wasFullScreenBeforeFocus`) → `setFullScreen(true)`, Stack 맨 위에 `Positioned.fill(FocusModeScreen)`.
 5. `_endFocusMode` (마지막 글 다음 누름, 또는 Esc): 안내를 닫고 메인 `_focusNode`로 초점을 돌려주고, 시작 전 전체화면이 아니었으면 `setFullScreen(false)`.
 
-## 화면 (`lib/widgets/focus_mode/focus_mode_screen.dart`)
+## 화면 (`lib/client/focus_mode/focus_mode_screen.dart`)
 
-- 글은 `focus_mode_steps.dart`의 `focusModeSteps` 13장: X 제목 → 3 → 2 → 1 → Y 제목 → 4 → 3 → 2 → 1 → Z 제목 → 2 → 1 → 0. **X·Y·Z·번호는 화면에 보이지 않는다**(주석에만). 글만 정중앙, 흰 굵은 글 + 기본 색 네온 그림자.
+- 글은 `lib/common/focus_mode_steps.dart`의 `focusModeSteps` 13장: X 제목 → 3 → 2 → 1 → Y 제목 → 4 → 3 → 2 → 1 → Z 제목 → 2 → 1 → 0. **X·Y·Z·번호는 화면에 보이지 않는다**(주석에만). 글만 정중앙, 흰 굵은 글 + 기본 색 네온 그림자.
 - 사용자가 준 문장의 오타는 고쳐서 넣었다(사용자 승인): 노세요/노우세요→놓으세요, 풋시압→푸시업, 기지게을→기지개를, 체면→최면, 천천이→천천히. 긴 문장은 `\n`으로 줄을 나눈다.
 - 넘김: 클릭·터치(GestureDetector opaque) / Enter·NumpadEnter. Esc = 끝. 다른 키는 handled로 막아 카운터 단축키가 메인으로 가지 않는다.
 - **키는 `HardwareKeyboard.instance.addHandler`(전역)로 받는다** (v1.11.1, 사용자 지적 "Enter 누르면 마우스처럼 넘어가게"). 원인: `Focus(autofocus:)`는 끝장 리스트 입력칸에 이미 초점이 있으면 초점을 가져오지 않아 Enter가 안 먹었다. initState에서 addHandler + postFrame `requestFocus`(입력칸 커서 빼앗기), dispose에서 removeHandler. 처리기는 항상 true(모든 키를 막음). 테스트: "다른 입력칸에 초점이 있어도 엔터로 넘어간다".
@@ -38,16 +38,16 @@ description: Flow 앱의 집중모드(설정 스위치, 끝장 리스트 🎯 �
 ## 초집중문장 (v1.15.0, 2026-12-07 사용자 지시 "몰입 화면 글을 설정에서 고치고, 개별 저장 폴더의 텍스트를 읽어 보여 줘라")
 
 - 파일: `문서/FlowSettings/초집중문장.txt` (다른 개별 설정 json과 같은 폴더). 형식: **빈 줄(공백만 있는 줄 포함) = 다음 장**, 한 장 안 줄바꿈은 화면에서도 줄바꿈. CRLF도 읽는다.
-- 서비스 `lib/services/focus_text_settings.dart` `FocusTextSettings`: `parse`/`format`, `loadText`(없으면 기본 13장으로 파일 생성), `loadSteps`(비었으면 `focusModeSteps`), `saveText`, `folder`/`file`, 테스트용 `overrideDirectory`.
+- 서비스 `lib/engine/focus_text_settings.dart` `FocusTextSettings`: `parse`/`format`, `loadText`(없으면 기본 13장으로 파일 생성), `loadSteps`(비었으면 `focusModeSteps`), `saveText`, `folder`/`file`, 테스트용 `overrideDirectory`.
 - main `_startFocusMode`가 **시작할 때마다** `loadSteps()`로 새로 읽어 `_focusSteps` → `FocusModeScreen(steps:)`. 그래서 메모장으로 고친 내용도 다음 시작에 바로 반영된다.
-- 설정창 섹션 "초집중문장 (집중모드 화면 글)" = `lib/widgets/settings/focus_text_dialog.dart`의 `FocusTextRow`: [문장 편집](key `focusTextEditButton`) → `FocusTextDialog`(여러 줄 입력, 장 수 표시, [기본 문장으로]/[취소]/[저장] key `focusTextSave`, 폭 = 화면 0.8 최대 560, 높이 0.55) / [폴더 열기] = `explorer`로 FlowSettings 폴더(없으면 파일 먼저 생성). 편집 방식은 사용자 선택('앱 편집창 + 폴더 열기').
+- 설정창 섹션 "초집중문장 (집중모드 화면 글)" = `lib/client/settings/focus_text_dialog.dart`의 `FocusTextRow`: [문장 편집](key `focusTextEditButton`) → `FocusTextDialog`(여러 줄 입력, 장 수 표시, [기본 문장으로]/[취소]/[저장] key `focusTextSave`, 폭 = 화면 0.8 최대 560, 높이 0.55) / [폴더 열기] = `explorer`로 FlowSettings 폴더(없으면 파일 먼저 생성). 편집 방식은 사용자 선택('앱 편집창 + 폴더 열기').
 - 테스트: `focus_mode_test.dart`의 '초집중문장' 2개(나누기·형식 왕복, 파일 생성·저장·빈 파일 → 기본).
 - 빠른 방법·주의: 테스트에 `
 `이 든 Dart 문자열을 bash heredoc + python으로 넣으면 실제 줄바꿈으로 바뀌어 깨진다 → Dart 테스트 문자열은 Edit 도구로 넣는다.
 
 ## 고칠 때
 
-- 기본 글을 바꾸려면 `focus_mode_steps.dart`만 고친다(13장 수가 바뀌면 테스트 숫자도). 사용자가 쓰는 글은 txt 파일이 우선이다.
+- 기본 글을 바꾸려면 `lib/common/focus_mode_steps.dart`만 고친다(13장 수가 바뀌면 테스트 숫자도). 사용자가 쓰는 글은 txt 파일이 우선이다.
 - 속도·크기는 `FocusModeScreen`, 물결·빛 모양은 `_DeepSeaPainter`의 이름 붙은 상수만, 색은 `focus_sea_theme.dart`의 `seaThemes`만 바꾼다(테마를 더해도 gradient 3·blobs 3개를 지킨다).
 
 ## 배경 후보 3안 (2026-12-06 — A안 적용됨 v1.12.0, v1.13.0에서 물결·테마 색 추가. B·C는 후보로 남김)
