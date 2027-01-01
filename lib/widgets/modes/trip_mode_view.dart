@@ -15,6 +15,9 @@ class TripModeView extends StatefulWidget {
   final int reloadToken;
   final bool playing;
   final int restartToken;
+
+  /// URL 모드: 바뀌면 목록 첫 주소부터 다시 (설정 '배경' 버튼, v1.21.0). 파일의 [restartToken]과 따로
+  final int urlRestartToken;
   final VoidCallback onIncrement;
   final double opacity;
 
@@ -34,6 +37,7 @@ class TripModeView extends StatefulWidget {
     this.reloadToken = 0,
     this.playing = true,
     this.restartToken = 0,
+    this.urlRestartToken = 0,
     required this.onIncrement,
     this.opacity = 1.0,
     this.showDock = true,
@@ -94,6 +98,7 @@ class _TripModeViewState extends State<TripModeView> {
             child: v.urls.isNotEmpty
                 ? TripUrlWindow(
                     urls: v.urls,
+                    restartToken: v.urlRestartToken,
                     playing: v.playing,
                     showDock: v.showDock,
                     onTap: v.onIncrement,

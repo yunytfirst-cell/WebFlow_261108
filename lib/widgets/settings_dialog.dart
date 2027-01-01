@@ -36,6 +36,12 @@ class SettingsDialog extends StatefulWidget {
     TripBackground? newTrip,
   }) onApply;
 
+  /// 여행배경 '배경' 버튼을 URL 모드에서 눌렀을 때 — 지금 URL을 멈추고 목록 첫 주소부터 다시 (v1.21.0)
+  final VoidCallback? onRestartTrip;
+
+  /// 여행배경 반영 버튼 글자 (v1.21.0 사용자 지시 "여행배경 반영 버튼을 이름을 배경으로 변경")
+  static const String tripApplyLabel = '배경';
+
   const SettingsDialog({
     super.key,
     required this.initialMaxSeconds,
@@ -49,6 +55,7 @@ class SettingsDialog extends StatefulWidget {
     this.initialFocusModeOn = false,
     this.initialTrip = TripBackground.none,
     required this.onApply,
+    this.onRestartTrip,
   });
 
   @override
@@ -179,7 +186,7 @@ class _SettingsDialogState extends State<SettingsDialog> {
                 const SizedBox(width: 8),
                 _tripModeChip('URL 모드', TripSource.url, Icons.link, const ValueKey('tripModeUrl')),
                 const Spacer(),
-                _reflectBtn("여행배경 반영", () => widget.onApply(newTrip: _appliedTrip = _trip)),
+                _reflectBtn(SettingsDialog.tripApplyLabel, _applyTrip, key: const ValueKey('tripApplyButton')),
               ]),
               const SizedBox(height: 8),
               Row(children: [
@@ -265,7 +272,7 @@ class _SettingsDialogState extends State<SettingsDialog> {
   Widget _colon() => const Padding(padding: EdgeInsets.symmetric(horizontal: 4), child: Text(":", style: TextStyle(color: Colors.white54)));
   Widget _buildField(TextEditingController ctrl, String hint) => TextField(controller: ctrl, textAlign: TextAlign.center, style: const TextStyle(color: Colors.white, fontSize: 13), decoration: InputDecoration(hintText: hint, isDense: true, enabledBorder: const UnderlineInputBorder(borderSide: BorderSide(color: Colors.white12))));
   Widget _speedBtn(String label, double speed) => InkWell(onTap: () => setState(() => _playbackSpeed = speed), child: Container(padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6), decoration: BoxDecoration(color: _playbackSpeed == speed ? Colors.blueAccent : Colors.white.withValues(alpha: 0.05), borderRadius: BorderRadius.circular(5), border: Border.all(color: _playbackSpeed == speed ? Colors.blueAccent : Colors.white10)), child: Text(label, style: TextStyle(color: _playbackSpeed == speed ? Colors.white : Colors.white54, fontSize: 11))));
-  Widget _reflectBtn(String label, VoidCallback onPressed) => ElevatedButton(onPressed: onPressed, style: ElevatedButton.styleFrom(backgroundColor: Colors.blueAccent.withValues(alpha: 0.2), foregroundColor: Colors.white, padding: const EdgeInsets.symmetric(horizontal: 10), elevation: 0, side: const BorderSide(color: Colors.blueAccent, width: 0.5)), child: Text(label, style: const TextStyle(fontSize: 11)));
+  Widget _reflectBtn(String label, VoidCallback onPressed, {Key? key}) => ElevatedButton(key: key, onPressed: onPressed, style: ElevatedButton.styleFrom(backgroundColor: Colors.blueAccent.withValues(alpha: 0.2), foregroundColor: Colors.white, padding: const EdgeInsets.symmetric(horizontal: 10), elevation: 0, side: const BorderSide(color: Colors.blueAccent, width: 0.5)), child: Text(label, style: const TextStyle(fontSize: 11)));
 
   /// 파일을 골라 앱 폴더 bg_media에 복사하고 복사본 경로를 돌려준다 (취소면 null).
   Future<String?> _pickMediaFile(List<String> extensions) async {
@@ -315,9 +322,21 @@ class _SettingsDialogState extends State<SettingsDialog> {
       ? _trip.copyWith(urls: const [])
       : _trip.copyWith(folder: '', files: const []));
 
+  /// '배경' 버튼: 고른 영상 목록을 앱에 적용·저장. URL 모드면 지금 URL을 멈추고 목록 첫 주소부터 다시 재생
+  void _applyTrip() {
+    widget.onApply(newTrip: _appliedTrip = _trip);
+    if (_trip.mode == TripSource.url) widget.onRestartTrip?.call();
+  }
+
+  /// URL 창에서 '확인' → 바로 앱에 적용·저장한다 (v1.21.0 사용자 지시 "확인 버튼을 누르면 추가된 링크를 저장").
+  /// 예전에는 설정 칸 값만 바뀌고 '여행배경 반영'을 따로 눌러야 저장돼, 설정을 그냥 닫으면 사라졌다.
+  /// 아직 반영하지 않은 파일 목록은 섞지 않는다([_applyLook]과 같은 방식)
   Future<void> _editTripUrls() async {
     final urls = await UrlListDialog.show(context, _trip.urls);
-    if (urls != null && mounted) setState(() => _trip = _trip.copyWith(mode: TripSource.url, urls: urls));
+    if (urls == null || !mounted) return;
+    setState(() => _trip = _trip.copyWith(mode: TripSource.url, urls: urls));
+    _appliedTrip = _appliedTrip.copyWith(mode: TripSource.url, urls: urls);
+    widget.onApply(newTrip: _appliedTrip);
   }
 
   // 여러 파일을 고를 수 있다. 영상이 커서 복사하지 않고 원래 경로를 그대로 쓴다(폴더도 같음).

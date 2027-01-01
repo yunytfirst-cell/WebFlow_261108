@@ -67,6 +67,7 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     TripBackground? applied;
+    var restarts = 0;
     await tester.pumpWidget(MaterialApp(
       home: Scaffold(
         body: SettingsDialog(
@@ -83,9 +84,19 @@ void main() {
               newBgOpacity, newUiOpacity, newKey, newFocusMode, newTrip}) {
             if (newTrip != null) applied = newTrip;
           },
+          onRestartTrip: () => restarts++,
         ),
       ),
     ));
+    // v1.21.0: 여행배경 반영 버튼 글자 = '배경'
+    expect(SettingsDialog.tripApplyLabel, '배경');
+    expect(find.text(SettingsDialog.tripApplyLabel), findsOneWidget);
+    expect(find.text('여행배경 반영'), findsNothing);
+    // 파일 모드에서 '배경'은 URL을 다시 시작하지 않는다
+    await tester.ensureVisible(find.byKey(const ValueKey('tripApplyButton')));
+    await tester.tap(find.byKey(const ValueKey('tripApplyButton')));
+    expect(restarts, 0);
+    applied = null;
     // 파일 모드: 파일·폴더 버튼
     expect(find.byKey(const ValueKey('tripBgButton')), findsOneWidget);
     expect(find.byKey(const ValueKey('tripUrlButton')), findsNothing);
@@ -107,7 +118,13 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('tripUrlOk')));
     await tester.pumpAndSettle();
     expect(find.text('✈ https://youtu.be/abcdefghijk 외 1개'), findsOneWidget);
-    await tester.tap(find.text('여행배경 반영'));
+    // v1.21.0: 확인만 눌러도 바로 앱에 적용(= 저장) — '배경'을 누르지 않고 설정을 닫아도 남는다
+    expect(applied?.mode, TripSource.url);
+    expect(applied?.urls, ['https://youtu.be/abcdefghijk', 'https://x.com/b.mp4']);
+    expect(restarts, 0);
+    applied = null;
+    await tester.tap(find.byKey(const ValueKey('tripApplyButton')));
+    expect(restarts, 1, reason: 'URL 모드의 배경 = 첫 URL부터 다시');
     expect(applied?.mode, TripSource.url);
     expect(applied?.urls, ['https://youtu.be/abcdefghijk', 'https://x.com/b.mp4']);
     expect(applied?.files, ['C:/x/sky.mp4'], reason: '파일 목록은 그대로 기억');
@@ -220,6 +237,31 @@ void main() {
     expect(find.byKey(const ValueKey('tripUrlSound')), findsNothing);
     expect(taps, 1, reason: '버튼 누름은 카운트가 아님');
     await t.pumpWidget(const SizedBox());
+  });
+
+  test('URL 목록 순서를 바꿔 저장·불러오면 바뀐 순서 그대로 (첫 줄 = 처음 재생)', () async {
+    final dir = await Directory.systemTemp.createTemp('trip_url_order_');
+    TripBackgroundSettings.overrideDirectory = dir;
+    const v = TripBackground(mode: TripSource.url, urls: ['https://b.com/2.mp4', 'https://a.com/1.mp4']);
+    await TripBackgroundSettings.save(v);
+    expect((await TripBackgroundSettings.load()).urls.first, 'https://b.com/2.mp4');
+    TripBackgroundSettings.overrideDirectory = null;
+    await dir.delete(recursive: true);
+  });
+
+  testWidgets('URL 재생 순번: 처음·목록 순서 바뀜·배경(restartToken) 모두 첫 줄(0)부터', (tester) async {
+    Future<int> pump(List<String> urls, int token) async {
+      await tester.pumpWidget(MaterialApp(
+        home: Scaffold(
+          body: TripUrlWindow(urls: urls, width: 300, restartToken: token),
+        ),
+      ));
+      return (tester.state(find.byType(TripUrlWindow)) as dynamic).index as int;
+    }
+    expect(TripUrlWindow.firstIndex, 0);
+    expect(await pump(const ['https://a.com/1.mp4', 'https://b.com/2.mp4'], 0), 0);
+    expect(await pump(const ['https://b.com/2.mp4', 'https://a.com/1.mp4'], 0), 0);
+    expect(await pump(const ['https://b.com/2.mp4', 'https://a.com/1.mp4'], 1), 0);
   });
 }
 

@@ -280,7 +280,7 @@ void main() {
     expect(find.byKey(const ValueKey('tripBgButton')), findsOneWidget);
     expect(find.byKey(const ValueKey('tripFolderButton')), findsOneWidget);
     expect(find.text('✈ sky.mp4 외 1개'), findsOneWidget);
-    final reflect = find.text('여행배경 반영');
+    final reflect = find.byKey(const ValueKey('tripApplyButton'));
     await tester.ensureVisible(reflect);
     await tester.tap(reflect);
     expect(applied, const TripBackground(files: ['C:/x/sky.mp4', 'C:/x/sea.mp4']));

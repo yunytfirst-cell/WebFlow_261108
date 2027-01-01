@@ -179,6 +179,7 @@ class _MainAreaState extends State<MainArea> with WindowListener {
 
   /// 리셋 버튼을 누를 때마다 1 오른다 → Trip 영상을 처음 위치로 (v1.14.10).
   int _videoRestartToken = 0;
+  int _tripUrlRestartToken = 0; // 설정 '배경' 버튼(URL 모드) → 첫 URL부터 다시 (v1.21.0)
   late final MonitorTracker _monitorTracker = MonitorTracker(
     onMonitorChanged: _reloadVideosAfterMonitorChange,
   );
@@ -507,6 +508,7 @@ class _MainAreaState extends State<MainArea> with WindowListener {
         initialTargetKey: _targetKey,
         initialFocusModeOn: _focusModeOn,
         initialTrip: _tripBackground,
+        onRestartTrip: () => setState(() => _tripUrlRestartToken++),
         onApply:
             ({
               newSeconds,
@@ -1195,6 +1197,7 @@ class _MainAreaState extends State<MainArea> with WindowListener {
                 reloadToken: _videoReloadToken,
                 playing: isRunning,
                 restartToken: _videoRestartToken,
+                urlRestartToken: _tripUrlRestartToken,
                 onIncrement: _incrementCounter,
                 opacity: _uiOpacity,
                 // v1.18.4 사용자 지시: 집중모드 화면에서는 AD 버튼이 보이지도, 동작하지도 않게

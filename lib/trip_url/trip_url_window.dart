@@ -34,6 +34,9 @@ class TripUrlWindow extends StatefulWidget {
   final GestureDragUpdateCallback? onPanUpdate;
   final GestureDragEndCallback? onPanEnd;
 
+  /// 바뀌면 지금 URL을 멈추고 목록 첫 주소([firstIndex])부터 다시 연다 (설정 '배경' 버튼, v1.21.0)
+  final int restartToken;
+
   const TripUrlWindow({
     super.key,
     required this.urls,
@@ -46,7 +49,12 @@ class TripUrlWindow extends StatefulWidget {
     this.pan = Offset.zero,
     this.onPanUpdate,
     this.onPanEnd,
+    this.restartToken = 0,
   });
+
+  /// 재생은 늘 목록 첫 줄부터 (v1.21.0 사용자 지시 "리스트 순번이 변경되도 항상 처음에 있는 것부터") —
+  /// 앱을 켤 때·목록이 바뀔 때·'배경' 버튼 때. 마지막 재생 위치는 기억하지 않는다
+  static const int firstIndex = 0;
 
   /// 유리 버튼 묶음 원호 (v1.18.3 사용자 시안 ②, 모두 액자 폭 대비). 사용자 화면 캡처(액자 376px)에서 잰 값:
   /// 액자 오른쪽 아래 곡선 홈의 원 중심 (0.529, 0.771)·반지름 0.388([dockClosedRadius]) —
@@ -70,7 +78,11 @@ class _TripUrlWindowState extends State<TripUrlWindow> {
   Timer? _probe;
   bool _ready = false;
   bool _failed = false;
-  int _index = 0;
+  int _index = TripUrlWindow.firstIndex;
+
+  /// 지금 재생 중인 목록 순번 (시험용)
+  @visibleForTesting
+  int get index => _index;
   double _zoom = 1.0;
   bool _sound = false;
   bool _adShowing = false;
@@ -150,13 +162,22 @@ class _TripUrlWindowState extends State<TripUrlWindow> {
   @override
   void didUpdateWidget(TripUrlWindow old) {
     super.didUpdateWidget(old);
-    if (!listEquals(old.urls, widget.urls)) {
-      _index = 0;
-      _open();
+    if (!listEquals(old.urls, widget.urls) ||
+        old.restartToken != widget.restartToken) {
+      _restart();
     } else if (old.playing != widget.playing) {
       _run(TripUrlScripts.pauseScript(!widget.playing));
     }
     if (old.pan != widget.pan) _sendPan();
+  }
+
+  /// 지금 URL을 멈추고 목록 첫 주소를 처음부터 다시 연다 (재생·멈춤은 불러온 뒤 타이머를 따른다)
+  Future<void> _restart() async {
+    _index = TripUrlWindow.firstIndex;
+    _advancing = false;
+    if (!_ready) return; // 준비 전이면 _init이 첫 주소를 연다
+    await _run(TripUrlScripts.pauseScript(true));
+    await _open();
   }
 
   /// 끄는 동안 위치를 페이지로 보낸다. 앞의 것이 끝나기 전에 온 위치는 마지막 것만 보낸다
