@@ -125,6 +125,7 @@ host=github.com
 - 빌드 기록: v1.20.0+96 다시 요청(2026-12-28) → 앱 코드 커밋(14:46:54) 뒤 바뀐 것 없음·Release app.so(14:47:28)가 더 새것 → `--skip-build --install`만(약 1분), FileVersion 1.20.0+96·바로가기 대상·창 제목 `Flow v1.20.0` 확인. 코드가 안 바뀌었으면 설치본도 같은 버전이라는 것을 답에 알린다.
 - 빌드 기록: v1.20.1+97(2026-12-28) → run_app 빌드(app.so 15:19:36) > 코드 커밋(15:19:06) → `--skip-build --install`, FileVersion 1.20.1+97·바로가기 대상·창 제목 `Flow v1.20.1` 확인 (약 1분).
 - 빌드 기록: v1.21.0+98(2027-01-01) → 코드가 새로 바뀌어 `--install`(전체 빌드), FileVersion 1.21.0+98·바로가기 대상·창 제목 `Flow v1.21.0` 확인. 옛 flow 프로세스 2개가 '액세스 거부'로 안 꺼졌지만 새 창은 정상으로 뜸(끄기 실패는 사용자가 직접 닫음).
+- 빌드 기록: v1.21.1+99(2027-01-01) → run_app 빌드(app.so 14:33:57) > 코드 커밋(14:32:54) → `--skip-build --install`, FileVersion 1.21.1+99·바로가기 대상·창 제목 `Flow v1.21.1` 확인 (약 1분). 설치본이 새 빌드인지는 `data\app.so` 해시가 Release와 같은지로도 본다.
 - 빠른 방법(2026-11-25): `build/windows/x64/runner/Release/flow.exe` 시각이 마지막 앱 코드 커밋(`git log -1 --format=%cd -- lib pubspec.yaml windows assets`)보다 나중이면 `--skip-build`로 묶기만 한다(작업 끝마다 run_app.py가 이미 릴리스 빌드함). 아니면 그냥 `python tools/build_exe.py`.
 - 사용자는 "실행파일들것"처럼 줄여·오타로 요청하기도 한다 → "실행파일 만들 것"으로 보고 묻지 않고 이 절차를 실행한다.
 - 버전 확인은 `$v=(Get-Item dist\Flow.exe).VersionInfo; "$($v.FileVersion)"`처럼 문자열로 찍는다(`Select` 표 출력은 줄이 잘려 `1`만 보일 때가 있었음).
